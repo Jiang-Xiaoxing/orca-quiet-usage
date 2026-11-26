@@ -1,0 +1,98 @@
+{
+  "manifestVersion": 2,
+  "id": "quiet-usage",
+  "name": "Quiet Usage",
+  "version": "1.0.0",
+  "description": "Minimalist, Orca-native usage, multi-account quota, and reference cost sidebar. Auto-detects bound Orca accounts and Pi, with a 70-day heatmap and hatched quota bars. English & Chinese.",
+  "engines": {
+    "orca": ">=1.4.259"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "dashboard",
+        "title": "Quiet Usage",
+        "icon": "bar-chart-3",
+        "entry": "panel/index.html",
+        "ui": "html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "quietUsage.open",
+        "title": "Quiet Usage: Open Panel",
+        "when": "global"
+      },
+      {
+        "id": "quietUsage.refresh",
+        "title": "Quiet Usage: Refresh Data",
+        "when": "global"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "quietUsage.open",
+        "key": "Mod+Shift+U",
+        "when": "global"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "entry",
+        "text": "Usage",
+        "icon": "bar-chart-3",
+        "tone": "neutral",
+        "tooltip": "Quiet Usage — click to open",
+        "command": "quietUsage.open"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "history:read"
+    }
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Jiang-Xiaoxing",
+    "url": "https://github.com/Jiang-Xiaoxing"
+  },
+  "repository": "https://github.com/Jiang-Xiaoxing/orca-quiet-usage",
+  "homepage": "https://github.com/Jiang-Xiaoxing/orca-quiet-usage",
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "Quiet Usage sidebar showing a 70-day soft-blue activity heatmap, three-column token breakdown, and multi-account hatched quota bars"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshot-light.png",
+      "alt": "Quiet Usage light theme showing Usage, Quotas, and Cost panels",
+      "caption": "Light theme — 70-day heatmap, three-column token totals, and hatched multi-account quota bars",
+      "theme": "light"
+    },
+    {
+      "path": "assets/screenshot-dark.png",
+      "alt": "Quiet Usage dark theme showing Usage, Quotas, and Cost panels",
+      "caption": "Dark theme — calm low-glare slate blue palette adapting to Orca dark mode",
+      "theme": "dark"
+    }
+  ]
+}

@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>使用概述</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--orca-background, #fafafa);
+    color: var(--orca-foreground, #141414);
+    font-family: var(--orca-font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    font-size: 13px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+
+  /* Sticky Top Chrome */
+  .top-chrome {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--orca-card, #ffffff);
+    border-bottom: 1px solid var(--orca-border, #e5e5e8);
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 14px 5px;
+  }
+  .title {
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    color: var(--orca-foreground, #141414);
+  }
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: 7px;
+    border: 0;
+    background: transparent;
+    color: var(--orca-muted-foreground, #71717a);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+  .icon-btn:hover {
+    background: var(--orca-accent, #f2f2f4);
+    color: var(--orca-accent-foreground, #141414);
+  }
+  .icon-btn:focus-visible {
+    outline: 2px solid var(--orca-ring, #18181b);
+    outline-offset: 1px;
+  }
+  .icon-btn svg { width: 17px; height: 17px; }
+  .icon-btn.loading svg { animation: spin 0.7s linear infinite; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  /* Controls Row: 3 Tabs + Time Range */
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 14px;
+  }
+  .seg {
+    display: inline-flex;
+    gap: clamp(8px, 4vw, 18px);
+  }
+  .seg-btn {
+    position: relative;
+    padding: 8px 3px 10px;
+    border: 0;
+    background: transparent;
+    color: var(--orca-muted-foreground, #606f80);
+    font: inherit;
+    cursor: pointer;
+  }
+  .seg-btn:hover, .seg-btn.active { color: var(--tab-text); }
+  .seg-btn.active { font-weight: 600; }
+  .seg-btn.active::after {
+    content: "";
+    position: absolute;
+    inset: auto 1px 0;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--tab-line);
+  }
+
+  .range-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .range-group.hidden { display: none; }
+  .range-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--orca-muted-foreground, #71717a);
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 7px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+  .range-btn:hover {
+    background: var(--orca-accent, #f2f2f4);
+    color: var(--orca-accent-foreground, #141414);
+  }
+  .range-btn.active {
+    background: var(--range-selected);
+    color: var(--tab-text);
+    font-weight: 600;
+  }
+
+  /* Main Body */
+  .body {
+    padding: 12px 14px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .page { display: none; flex-direction: column; gap: 10px; }
+  .page.active { display: flex; }
+
+  .card {
+    background: var(--orca-card, #ffffff);
+    color: var(--orca-card-foreground, #141414);
+    border: 1px solid var(--orca-border, #e5e5e8);
+    border-radius: var(--orca-radius, 10px);
+    padding: 12px 13px;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .card-title {
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--orca-foreground, #141414);
+  }
+  .card-desc {
+    font-size: 11px;
+    color: var(--orca-muted-foreground, #71717a);
+    margin-top: -3px;
+    margin-bottom: 9px;
+  }
+  .pill {
+    font-size: 10.5px;
+    color: var(--orca-muted-foreground, #71717a);
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--orca-border, #e5e5e8);
+    background: var(--orca-muted, #f4f4f6);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: 1.35fr 0.8fr 0.85fr;
+    gap: 8px;
+  }
+  .kpi-card {
+    background: var(--orca-card, #ffffff);
+    border: 1px solid var(--orca-border, #e5e5e8);
+    border-radius: var(--orca-radius, 10px);
+    padding: 11px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .kpi-val {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    font-variant-numeric: tabular-nums;
+    color: var(--orca-foreground, #141414);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kpi-label {
+    font-size: 11px;
+    color: var(--orca-muted-foreground, #71717a);
+  }
+
+  :root {
+    --tab-text: #3569a8;
+    --tab-line: #5786be;
+    --range-selected: #edf3fa;
+    --heat-0: #f1f5f9;
+    --heat-1: #dbeafe;
+    --heat-2: #a2c9f2;
+    --heat-3: #76a7e3;
+    --heat-4: #4d80c6;
+    --remaining: #3b82f6;
+    --used-base: #e6edf5;
+    --used-stripe: #cbd9e8;
+    --blue-text: #346ba9;
+    --blue-border: #c4d6ea;
+    --dist-bg: #f4f7fb;
+  }
+  html.dark {
+    --tab-text: #93bdf0;
+    --tab-line: #79a5d8;
+    --range-selected: rgba(96, 165, 250, 0.14);
+    --heat-0: rgba(148, 163, 184, 0.12);
+    --heat-1: rgba(59, 130, 246, 0.22);
+    --heat-2: rgba(59, 130, 246, 0.40);
+    --heat-3: rgba(96, 165, 250, 0.62);
+    --heat-4: #60a5fa;
+    --used-base: #253344;
+    --used-stripe: #34465a;
+    --blue-text: #93bdf0;
+    --blue-border: #496887;
+    --dist-bg: rgba(115, 153, 199, 0.09);
+  }
+
+  .hm-grid {
+    display: grid;
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+    grid-template-rows: repeat(5, 1fr);
+    grid-auto-flow: row;
+    gap: 3px;
+    margin-bottom: 8px;
+  }
+  .cell {
+    aspect-ratio: 1;
+    border-radius: 3px;
+    background: var(--heat-0);
+  }
+  .hm-grid .cell:hover {
+    outline: 1.5px solid var(--blue-text);
+    outline-offset: 1px;
+  }
+  .cell.l1 { background: var(--heat-1); }
+  .cell.l2 { background: var(--heat-2); }
+  .cell.l3 { background: var(--heat-3); }
+  .cell.l4 { background: var(--heat-4); }
+
+  .hm-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--orca-muted-foreground, #71717a);
+    font-variant-numeric: tabular-nums;
+  }
+  .legend { display: inline-flex; align-items: center; gap: 3px; }
+  .legend .cell { width: 8px; height: 8px; }
+  .legend .cell:hover { outline: none; }
+
+  .dist-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .dist-item {
+    display: grid;
+    gap: 5px;
+    padding: 9px 8px;
+    border-radius: 7px;
+    background: var(--dist-bg);
+    color: var(--orca-muted-foreground, #65758a);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .dist-item strong {
+    color: var(--orca-foreground, #344e70);
+    font: 600 clamp(14px, 5vw, 22px)/1.3 var(--orca-font-mono, monospace);
+  }
+
+  .tool-card { padding-bottom: 2px; }
+  .tool-card .card-title { font-size: 15px; }
+  .tool-count, .prov-sub {
+    font-size: 11px;
+    color: var(--orca-muted-foreground, #718195);
+    font-variant-numeric: tabular-nums;
+  }
+  .prov-row {
+    border-top: 1px solid color-mix(in srgb, var(--orca-border, #dce3ea) 75%, transparent);
+  }
+  .prov-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 12px;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 13px 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .prov-head:hover .prov-name { color: var(--tab-text); }
+  .prov-left { display: grid; gap: 3px; }
+  .prov-name, .proj-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .prov-name { font-size: 15px; font-weight: 600; }
+  .prov-total { font: 600 16px/1.25 var(--orca-font-mono, monospace); }
+  .chev {
+    width: 12px;
+    height: 12px;
+    color: var(--orca-muted-foreground, #8898aa);
+  }
+  .prov-head[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .prov-detail {
+    margin: 0 21px 12px 5px;
+    padding-left: 12px;
+    border-left: 1px solid var(--orca-border, #e0e8f0);
+    color: var(--orca-muted-foreground, #66788b);
+    font-size: 12px;
+  }
+  .proj-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .proj-row + .proj-row { margin-top: 5px; }
+  .proj-val { font-family: var(--orca-font-mono, monospace); }
+
+  /* ===== PAGE 2: QUOTA (Plan B Account Pills + Thick Hatched Bars) ===== */
+  .legend-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 11px;
+    color: var(--orca-muted-foreground, #71717a);
+    padding: 0 2px;
+  }
+  .lg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .lg-solid {
+    width: 18px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--remaining);
+  }
+  .lg-hatch {
+    width: 18px;
+    height: 10px;
+    border-radius: 3px;
+    border: 1px solid var(--used-stripe);
+  }
+  .lg-hatch, .q-used {
+    background: repeating-linear-gradient(45deg, var(--used-stripe) 0 1.3px, var(--used-base) 1.3px 7px);
+  }
+
+  /* Plan B: Multi-Account Pill Switcher */
+  .acct-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .acct-pill {
+    flex: 1 1 130px;
+    min-width: 0;
+    border: 1px solid var(--orca-border, #e4e4e7);
+    background: var(--orca-muted, #f4f4f6);
+    color: var(--orca-muted-foreground, #52525b);
+    font-family: inherit;
+    border-radius: 8px;
+    padding: 6px 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+  .acct-pill:hover {
+    background: var(--orca-accent, #ececef);
+    color: var(--orca-accent-foreground, #141414);
+  }
+  .acct-pill.selected {
+    background: var(--orca-card, #ffffff);
+    border-color: var(--blue-border);
+    color: var(--blue-text);
+    font-weight: 600;
+  }
+  .pill-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+  }
+  .pill-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pill-pct {
+    font-weight: 700;
+    font-size: 11.5px;
+    flex-shrink: 0;
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--orca-muted-foreground, #a1a1aa);
+    flex-shrink: 0;
+  }
+  .dot.on { background: #16a34a; }
+
+  .acct-meta-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--orca-muted-foreground, #71717a);
+    margin-bottom: 9px;
+  }
+  .acct-email-full {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .q-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .q-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .q-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .q-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--orca-foreground, #141414);
+  }
+  .q-pct {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--blue-text);
+  }
+
+  /* Thick Hatched Progress Bar: Remaining Left Solid + Used Right Backslash */
+  .q-bar {
+    height: 17px;
+    width: 100%;
+    border-radius: 999px;
+    border: 1px solid var(--orca-border, #dde4ec);
+    background: var(--orca-card, #ffffff);
+    overflow: hidden;
+    display: flex;
+  }
+  .q-rem {
+    height: 100%;
+    background: var(--remaining);
+    transition: width 0.25s ease;
+  }
+  .q-rem.low { background: var(--orca-destructive, #dc2626); }
+  .q-used {
+    height: 100%;
+    transition: width 0.25s ease;
+  }
+  .q-used.sep {
+    border-left: 1px solid color-mix(in srgb, var(--blue-border) 40%, transparent);
+  }
+  .q-foot {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--orca-muted-foreground, #71717a);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .extra-toggle {
+    width: 100%;
+    border: none;
+    border-top: 1px dashed var(--orca-border, #e4e4e7);
+    background: transparent;
+    color: var(--orca-muted-foreground, #71717a);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 7px 2px 0;
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+  }
+  .extra-toggle:hover { color: var(--orca-foreground, #141414); }
+  .extra-pools {
+    display: none;
+    flex-direction: column;
+    gap: 9px;
+    margin-top: 8px;
+  }
+  .extra-pools.open { display: flex; }
+
+  /* ===== PAGE 3: COST ===== */
+  .cost-hero {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .cost-big {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .cost-note {
+    font-size: 11px;
+    color: var(--orca-muted-foreground, #71717a);
+    margin-top: 6px;
+    line-height: 1.5;
+  }
+  .model-table {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .m-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .m-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .m-name-wrap {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .m-name { font-weight: 600; color: var(--orca-foreground, #141414); }
+  .m-tag { font-size: 10.5px; color: var(--orca-muted-foreground, #71717a); margin-left: 5px; }
+  .m-cost { font-weight: 650; flex-shrink: 0; }
+  .m-bar-bg {
+    height: 6px;
+    border-radius: 4px;
+    background: var(--orca-muted, #ececef);
+    overflow: hidden;
+  }
+  .m-bar {
+    height: 100%;
+    border-radius: 4px;
+    background: var(--heat-4);
+  }
+  .m-sub {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--orca-muted-foreground, #71717a);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Empty / Loading / Error */
+  .empty-box {
+    text-align: center;
+    padding: 24px 14px;
+    font-size: 12px;
+    color: var(--orca-muted-foreground, #71717a);
+  }
+  .err-box {
+    border: 1px solid color-mix(in srgb, var(--orca-destructive, #dc2626) 40%, var(--orca-border, #e5e5e8));
+    background: var(--orca-card, #ffffff);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 11.5px;
+    color: var(--orca-foreground, #141414);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .retry-btn {
+    border: 1px solid var(--orca-border, #d4d4d8);
+    background: var(--orca-muted, #f4f4f6);
+    color: var(--orca-foreground, #141414);
+    font-family: inherit;
+    font-size: 11px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .retry-btn:hover { background: var(--orca-accent, #e4e4e7); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top-chrome">
+    <div class="header">
+      <h1 class="title" data-en="Quiet Usage">使用概述</h1>
+      <button class="icon-btn" id="refresh-btn" title="刷新数据" aria-label="刷新数据" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+          <polyline points="21 3 21 9 15 9"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="controls">
+      <div class="seg" role="tablist">
+        <button class="seg-btn active" data-tab="usage" type="button" data-en="Usage">用量</button>
+        <button class="seg-btn" data-tab="quota" type="button" data-en="Quotas">额度</button>
+        <button class="seg-btn" data-tab="cost" type="button" data-en="Cost">成本</button>
+      </div>
+      <div class="range-group" id="range-group">
+        <button class="range-btn" data-range="today" type="button" data-en="Today">今日</button>
+        <button class="range-btn active" data-range="7d" type="button" data-en="7d">7天</button>
+        <button class="range-btn" data-range="30d" type="button" data-en="30d">30天</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="body">
+    <div id="error-slot"></div>
+
+    <!-- PAGE 1: 用量 -->
+    <div class="page active" id="page-usage">
+      <div class="empty-box" data-en="Loading usage…">正在汇总用量…</div>
+    </div>
+
+    <!-- PAGE 2: 额度 -->
+    <div class="page" id="page-quota">
+      <div class="empty-box" data-en="Loading quotas…">正在同步 Orca 剩余额度…</div>
+    </div>
+
+    <!-- PAGE 3: 成本 -->
+    <div class="page" id="page-cost">
+      <div class="empty-box" data-en="Loading costs…">正在核算参考成本…</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const zh = (window.orca?.locale || navigator.language || 'en').toLowerCase().startsWith('zh');
+  const t = (chinese, english) => zh ? chinese : english;
+  const monthDay = new Intl.DateTimeFormat(t('zh-CN', 'en-US'), { month: 'short', day: 'numeric' });
+  function dateLabel(key) {
+    return key ? monthDay.format(new Date(key + 'T12:00:00')) : '—';
+  }
+  function sessions(count) {
+    return zh ? `${count} 会话` : `${count} session${count === 1 ? '' : 's'}`;
+  }
+  function rangeLabel() {
+    return { today: t('今日', 'Today'), '7d': t('近 7 天', 'Last 7 days'), '30d': t('近 30 天', 'Last 30 days') }[state.range];
+  }
+  function bucketLabel(b) {
+    const minutes = b.windowMinutes;
+    const period = b.bucketKind === 'weekly' ? t('7 天周额度', 'Weekly quota')
+      : b.bucketKind === 'monthly' ? t('月度总额度', 'Monthly quota')
+      : minutes ? t(`${minutes / 60} 小时额度`, `${minutes / 60}-hour quota`)
+      : t('短期窗口额度', 'Session quota');
+    return ['session', 'weekly', 'monthly'].includes(b.group) ? period
+      : `${b.group || t('其他模型', 'Other models')} · ${period}`;
+  }
+  function accountStatus(a) {
+    return a.planBadge || (a.active ? t('当前使用', 'Active account') : t('备用账号', 'Backup account'));
+  }
+  document.documentElement.lang = t('zh-CN', 'en');
+  document.title = t('使用概述', 'Quiet Usage');
+  if (!zh) document.querySelectorAll('[data-en]').forEach(el => { el.textContent = el.dataset.en; });
+  const refreshButton = document.getElementById('refresh-btn');
+  refreshButton.title = t('刷新数据', 'Refresh data');
+  refreshButton.setAttribute('aria-label', refreshButton.title);
+
+  const state = {
+    tab: 'usage',
+    range: '7d',
+    selectedAccounts: {},
+    expandedProviders: {},
+    expandedExtraPools: {},
+    data: null,
+    loading: false,
+    error: null
+  };
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtTokens(n) {
+    const v = Number(n || 0);
+    if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+    if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
+    if (v >= 1e3) return (v / 1e3).toFixed(1) + 'k';
+    return String(Math.round(v));
+  }
+
+  function fmtUsd(n) {
+    const v = Number(n || 0);
+    if (v <= 0) return '$0.00';
+    if (v < 0.01) return '<$0.01';
+    return '$' + v.toFixed(2);
+  }
+
+  function fmtClock(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    const p = (x) => String(x).padStart(2, '0');
+    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+
+  function fmtExactTime(ms) {
+    if (!ms || ms <= 0) return '';
+    const d = new Date(ms);
+    const p = (x) => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+
+  function fmtResetCountdown(b) {
+    if (b.usedPercent === 0 && (!b.resetsAt || b.resetsAt <= 0)) return t('未消耗', 'Unused');
+    if (!b.resetsAt || b.resetsAt <= 0) return t('重置时间未知', 'Reset time unavailable');
+    const diff = b.resetsAt - Date.now();
+    if (diff <= 0) return t('已刷新', 'Reset due');
+    const totalMin = Math.floor(diff / 60000);
+    if (totalMin < 1) return t('不到 1 分后重置', 'Resets in under 1m');
+    const days = Math.floor(totalMin / 1440);
+    const hours = Math.floor((totalMin % 1440) / 60);
+    const mins = totalMin % 60;
+    const parts = [];
+    if (days > 0) parts.push(`${days}${t('天', 'd')}`);
+    if (hours > 0 || days > 0) parts.push(`${hours}${t('时', 'h')}`);
+    parts.push(`${mins}${t('分', 'm')}`);
+    return zh ? `${parts.join(' ')}后重置` : `Resets in ${parts.join(' ')}`;
+  }
+
+  function savePrefs() {
+    try {
+      orca.plugin.request('usage.savePrefs', {
+        tab: state.tab,
+        range: state.range,
+        selectedAccounts: state.selectedAccounts
+      }).catch(() => {});
+    } catch {}
+  }
+
+  function syncChrome() {
+    document.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === state.tab);
+    });
+    document.querySelectorAll('.range-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.range === state.range);
+    });
+    document.getElementById('range-group').classList.toggle('hidden', state.tab === 'quota');
+    document.querySelectorAll('.page').forEach((p) => {
+      p.classList.toggle('active', p.id === 'page-' + state.tab);
+    });
+    document.getElementById('refresh-btn').classList.toggle('loading', state.loading);
+  }
+
+  function renderError() {
+    const slot = document.getElementById('error-slot');
+    if (!state.error) {
+      slot.innerHTML = '';
+      return;
+    }
+    slot.innerHTML = `
+      <div class="err-box">
+        <span>${t('读取失败', 'Could not load data')} · ${esc(state.error)}</span>
+        <button class="retry-btn" id="retry-btn" type="button">${t('重试', 'Retry')}</button>
+      </div>
+    `;
+    const btn = document.getElementById('retry-btn');
+    if (btn) btn.addEventListener('click', () => loadDashboard(true));
+  }
+
+  function renderUsage() {
+    const el = document.getElementById('page-usage');
+    const data = state.data;
+    if (!data) return;
+    const r = data.ranges[state.range] || data.ranges['7d'];
+    const hm = data.heatmap;
+    const peak = hm.bestDateKey ? t('最高：', 'Peak: ') + dateLabel(hm.bestDateKey) : t('暂无活跃记录', 'No activity yet');
+
+    const total = r.totalTokens || 0;
+    const distribution = [
+      [t('输入', 'Input'), r.inputTokens],
+      [t('输出', 'Output'), r.outputTokens],
+      [t('缓存', 'Cache'), r.cacheTokens]
+    ].map(([label, tokens]) => `
+      <div class="dist-item">
+        <span>${label}</span>
+        <strong>${fmtTokens(tokens)}</strong>
+        <small>${(total ? tokens / total * 100 : 0).toFixed(1)}%</small>
+      </div>
+    `).join('');
+
+    const toolsList = data.detectedTools.length > 0 ? data.detectedTools.join(t('、', ', ')) : t('已绑定工具', 'Connected tools');
+
+    const cellsHtml = hm.cells.map((c, idx) => {
+      const cls = c.level ? 'cell l' + c.level : 'cell';
+      return `<span class="${cls}" data-hm-idx="${idx}"></span>`;
+    }).join('');
+
+    const providersHtml = r.providers.length === 0
+      ? `<div class="empty-box">${zh ? rangeLabel() + '暂无 Token 消耗记录' : 'No token usage · ' + rangeLabel()}</div>`
+      : r.providers.map((p, index) => {
+          const isOpen = Boolean(state.expandedProviders[p.id]);
+          const projHtml = p.projects.length > 0
+            ? p.projects.map((pr) => `
+                <div class="proj-row">
+                  <span class="proj-name" title="${esc(pr.project || t('其他工作区', 'Other workspace'))}">${esc(pr.project || t('其他工作区', 'Other workspace'))}</span>
+                  <span class="proj-val">${fmtTokens(pr.totalTokens)}</span>
+                </div>
+              `).join('')
+            : `<div class="proj-row"><span class="proj-val">${zh ? rangeLabel() + '暂无记录' : 'No project usage · ' + rangeLabel()}</span></div>`;
+          return `
+            <div class="prov-row">
+              <button class="prov-head" type="button" data-pid="${esc(p.id)}"
+                aria-expanded="${isOpen}" aria-controls="projects-${index}">
+                <span class="prov-left">
+                  <span class="prov-name">${esc(p.name)}</span>
+                  <span class="prov-sub">${sessions(p.sessions)} · ${t('缓存', 'Cache')} ${p.cacheSharePct}%</span>
+                </span>
+                <span class="prov-total">${fmtTokens(p.totalTokens)}</span>
+                <svg class="chev" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                  <path d="m4 2 4 4-4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <div class="prov-detail" id="projects-${index}" ${isOpen ? '' : 'hidden'}>${projHtml}</div>
+            </div>
+          `;
+        }).join('');
+
+    el.innerHTML = `
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-val">${fmtTokens(r.totalTokens)}</div>
+          <div class="kpi-label">${t('Token 总数', 'Total Tokens')}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">${r.activeDays}</div>
+          <div class="kpi-label">${t('活跃天数', 'Active Days')}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-val">${r.cacheSharePct}%</div>
+          <div class="kpi-label">${t('缓存共享', 'Cache Share')}</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">${t('每日强度（近 70 天）', 'Daily Activity (70d)')}</span>
+          <span class="pill" id="hm-hover-pill">${esc(peak)}</span>
+        </div>
+        <div class="card-desc">${zh ? `${esc(toolsList)} 的综合 Token 活动` : `Token activity across ${esc(toolsList)}`}</div>
+        <div class="hm-grid" id="hm-grid">${cellsHtml}</div>
+        <div class="hm-foot">
+          <span>${esc(dateLabel(hm.cells[0]?.dateKey))}</span>
+          <span class="legend">
+            <span>${t('少', 'Less')}</span>
+            <span class="cell"></span>
+            <span class="cell l1"></span>
+            <span class="cell l2"></span>
+            <span class="cell l3"></span>
+            <span class="cell l4"></span>
+            <span>${t('多', 'More')}</span>
+          </span>
+          <span>${esc(dateLabel(hm.cells.at(-1)?.dateKey))}</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">${t('Token 分布', 'Token Breakdown')}</span>
+        </div>
+        <div class="dist-grid">${distribution}</div>
+      </div>
+
+      <div class="card tool-card">
+        <div class="card-head">
+          <span class="card-title">${t('工具', 'Tools')}</span>
+          <span class="tool-count">${sessions(r.sessionCount)}</span>
+        </div>
+        ${providersHtml}
+      </div>
+    `;
+
+    const hoverPill = document.getElementById('hm-hover-pill');
+    const grid = document.getElementById('hm-grid');
+    if (grid && hoverPill) {
+      grid.addEventListener('mouseover', (e) => {
+        const target = e.target.closest('[data-hm-idx]');
+        const c = target && hm.cells[Number(target.dataset.hmIdx)];
+        hoverPill.textContent = c ? `${dateLabel(c.dateKey)} · ${fmtTokens(c.totalTokens)} ${t("Token", "tokens")}` : peak;
+      });
+      grid.addEventListener('mouseleave', () => {
+        hoverPill.textContent = peak;
+      });
+    }
+
+    // Expandable provider cards
+    el.querySelectorAll('.prov-head').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        state.expandedProviders[btn.dataset.pid] = open;
+        btn.setAttribute('aria-expanded', String(open));
+        document.getElementById(btn.getAttribute('aria-controls')).hidden = !open;
+      });
+    });
+  }
+
+  function renderBucketBar(b) {
+    const lowCls = b.remainingPercent <= 15 ? 'low' : '';
+    const sepCls = b.usedPercent > 0 && b.remainingPercent > 0 ? 'sep' : '';
+    const countdown = fmtResetCountdown(b);
+    const exactTip = b.resetsAt ? t('具体时间：', 'Resets at ') + fmtExactTime(b.resetsAt) : '';
+    return `
+      <div class="q-item">
+        <div class="q-top">
+          <span class="q-label">${esc(bucketLabel(b))}</span>
+          <span class="q-pct">${zh ? `剩余 ${b.remainingPercent}%` : `${b.remainingPercent}% left`}</span>
+        </div>
+        <div class="q-bar">
+          <div class="q-rem ${lowCls}" style="width:${b.remainingPercent}%"></div>
+          <div class="q-used ${sepCls}" style="width:${b.usedPercent}%"></div>
+        </div>
+        <div class="q-foot">
+          <span>${zh ? `已用 ${b.usedPercent}%` : `${b.usedPercent}% used`}</span>
+          <span title="${esc(exactTip)}">${esc(countdown)}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderQuota() {
+    const el = document.getElementById('page-quota');
+    const data = state.data;
+    if (!data) return;
+    const q = data.quotas;
+
+    if (q.groups.length === 0) {
+      el.innerHTML = `
+        <div class="card">
+          <div class="empty-box">${q.error ? t('暂时无法同步 Orca 额度', 'Could not sync Orca quotas') : t('暂未检测到已绑定且支持额度查询的账号', 'No connected accounts with quota data')}</div>
+        </div>
+      `;
+      return;
+    }
+
+    const cardsHtml = q.groups.map((grp) => {
+      const multi = grp.accounts.length > 1;
+      const savedId = state.selectedAccounts[grp.providerId];
+      const activeAcc =
+        grp.accounts.find((a) => a.id === savedId) ||
+        grp.accounts.find((a) => a.active) ||
+        grp.accounts[0];
+
+      const accountLabel = (a) => a.label || t('账号 ', 'Account ') + (grp.accounts.indexOf(a) + 1);
+      const pillsHtml = multi
+        ? `<div class="acct-pills">
+            ${grp.accounts.map((a) => `
+              <button class="acct-pill ${a.id === activeAcc.id ? 'selected' : ''}" data-prov="${esc(grp.providerId)}" data-acc="${esc(a.id)}" title="${esc(accountLabel(a))}" type="button">
+                <span class="pill-left">
+                  <span class="dot ${a.active ? 'on' : ''}"></span>
+                  <span class="pill-text">${esc(a.shortLabel || accountLabel(a))}</span>
+                </span>
+                <span class="pill-pct">${a.primaryRemainingPct !== null ? a.primaryRemainingPct + '%' : '—'}</span>
+              </button>
+            `).join('')}
+          </div>`
+        : '';
+
+      const creditText = activeAcc.resetCredits > 0 ? t(` · 含 ${activeAcc.resetCredits} 张重置券`, ` · ${activeAcc.resetCredits} reset credit${activeAcc.resetCredits === 1 ? '' : 's'}`) : '';
+      const headBadge = multi
+        ? t(`${grp.accounts.length} 个账号 · 点胶囊切换`, `${grp.accounts.length} accounts`)
+        : `${accountStatus(activeAcc)}${creditText}`;
+
+      const metaLine = multi
+        ? `<div class="acct-meta-line">
+            <span class="acct-email-full" title="${esc(accountLabel(activeAcc))}">${esc(accountLabel(activeAcc))}</span>
+            <span>${esc(accountStatus(activeAcc))}${esc(creditText)}</span>
+          </div>`
+        : `<div class="acct-meta-line">
+            <span class="acct-email-full" title="${esc(accountLabel(activeAcc))}">${esc(accountLabel(activeAcc))}</span>
+            <span>${t('同步自 Orca', 'From Orca')}</span>
+          </div>`;
+
+      const primaryHtml = activeAcc.primaryBuckets.map(renderBucketBar).join('');
+
+      const extraKey = `${grp.providerId}::${activeAcc.id}`;
+      const extraOpen = Boolean(state.expandedExtraPools[extraKey]);
+      const extraHtml = activeAcc.secondaryBuckets.length > 0
+        ? `
+          <button class="extra-toggle" data-extra="${esc(extraKey)}" type="button">
+            <span>${t('其他模型池 · 均剩 100%', 'Other pools · 100% left')}</span>
+            <span>${extraOpen ? t('收起 ▴', 'Hide ▴') : t('展开 ▾', 'Show ▾')}</span>
+          </button>
+          <div class="extra-pools ${extraOpen ? 'open' : ''}">
+            ${activeAcc.secondaryBuckets.map(renderBucketBar).join('')}
+          </div>
+        `
+        : '';
+
+      return `
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">${esc(grp.providerName)}</span>
+            <span class="pill">${esc(headBadge)}</span>
+          </div>
+          ${pillsHtml}
+          ${metaLine}
+          <div class="q-stack">${primaryHtml}</div>
+          ${extraHtml}
+        </div>
+      `;
+    }).join('');
+
+    el.innerHTML = `
+      <div class="legend-bar">
+        <span class="lg-item"><span class="lg-solid"></span>${t('剩余可用', 'Remaining')}</span>
+        <span class="lg-item"><span class="lg-hatch"></span>${t('已消耗（反斜杠）', 'Used')}</span>
+      </div>
+      ${cardsHtml}
+    `;
+
+    el.querySelectorAll('.acct-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selectedAccounts[btn.dataset.prov] = btn.dataset.acc;
+        savePrefs();
+        renderQuota();
+      });
+    });
+
+    el.querySelectorAll('.extra-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.dataset.extra;
+        state.expandedExtraPools[k] = !state.expandedExtraPools[k];
+        renderQuota();
+      });
+    });
+  }
+
+  function renderCost() {
+    const el = document.getElementById('page-cost');
+    const data = state.data;
+    if (!data) return;
+    const r = data.ranges[state.range] || data.ranges['7d'];
+
+    const rowsHtml = r.models.length === 0
+      ? `<div class="empty-box">${zh ? rangeLabel() + '暂无模型消耗记录' : 'No model usage · ' + rangeLabel()}</div>`
+      : r.models.map((m) => `
+          <div class="m-row">
+            <div class="m-top">
+              <span class="m-name-wrap">
+                <span class="m-name" title="${esc(m.model)}">${esc(m.model)}</span>
+                <span class="m-tag">${esc(m.providerName)}</span>
+              </span>
+              <span class="m-cost">${fmtUsd(m.costUsd)}</span>
+            </div>
+            <div class="m-bar-bg"><div class="m-bar" style="width:${Math.max(2, m.sharePct)}%"></div></div>
+            <div class="m-sub">
+              <span>${fmtTokens(m.totalTokens)} ${t('Token · 缓存', 'tokens · Cache')} ${m.cacheSharePct}%</span>
+              <span>${zh ? `占 ${m.sharePct}%` : `${m.sharePct}% share`}</span>
+            </div>
+          </div>
+        `).join('');
+
+    el.innerHTML = `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">${t('折合参考成本', 'Reference Cost')}</span>
+          <span class="pill">${rangeLabel()}</span>
+        </div>
+        <div class="cost-hero">
+          <div class="cost-big">${fmtUsd(r.costUsd)}</div>
+          <span style="font-size:11px;color:var(--orca-muted-foreground,#71717a);">${t('按公开接口单价估算', 'Estimated at API rates')}</span>
+        </div>
+        <div class="cost-note">
+          ${t('按接口单价折算，包月订阅不按此扣费。', 'API-equivalent estimate. Subscription billing is separate.')}${r.hasEstimatedPricing ? t('部分模型按相近档位估算。', ' Some models use comparable rates.') : ''}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">${t('按模型拆分', 'By Model')}</span>
+          <span class="pill">${t('从高到低', 'Highest first')}</span>
+        </div>
+        <div class="model-table">${rowsHtml}</div>
+      </div>
+    `;
+  }
+
+  function renderAll() {
+    syncChrome();
+    renderError();
+    if (state.data) {
+      const updated = fmtClock(state.data.updatedAt);
+      refreshButton.title = updated ? t('刷新 · 更新于 ', 'Refresh · Updated at ') + updated : t('刷新数据', 'Refresh data');
+      renderUsage();
+      renderQuota();
+      renderCost();
+    }
+  }
+
+  async function loadDashboard(force = false) {
+    state.loading = true;
+    state.error = null;
+    syncChrome();
+    try {
+      const payload = await orca.plugin.request('usage.getDashboard', { force });
+      state.data = payload;
+    } catch (err) {
+      state.error = err?.message || String(err);
+    } finally {
+      state.loading = false;
+      renderAll();
+    }
+  }
+
+  // Controls listeners
+  document.querySelectorAll('.seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.tab = btn.dataset.tab;
+      savePrefs();
+      syncChrome();
+    });
+  });
+
+  document.querySelectorAll('.range-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.range = btn.dataset.range;
+      savePrefs();
+      renderAll();
+    });
+  });
+
+  document.getElementById('refresh-btn').addEventListener('click', () => {
+    void loadDashboard(true);
+  });
+
+  // Live worker pushes & theme updates
+  try {
+    orca.plugin.on('usage.updated', (payload) => {
+      if (payload) {
+        state.data = payload;
+        renderAll();
+      }
+    });
+    orca.on('theme', () => {
+      // --orca-* variables update automatically in place
+    });
+  } catch {}
+
+  // Boot
+  (async function init() {
+    try {
+      const prefs = await orca.plugin.request('usage.getPrefs', {});
+      if (prefs) {
+        state.tab = prefs.tab || 'usage';
+        state.range = prefs.range || '7d';
+        state.selectedAccounts = prefs.selectedAccounts || {};
+      }
+    } catch {}
+    syncChrome();
+    await loadDashboard(false);
+    setInterval(() => {
+      if (state.tab === 'quota' && state.data) renderQuota();
+    }, 30000);
+  })();
+</script>
+</body>
+</html>
