@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "quiet-usage",
   "name": "Quiet Usage",
-  "version": "1.0.0",
-  "description": "Minimalist, Orca-native usage, multi-account quota, and reference cost sidebar. Auto-detects bound Orca accounts and Pi, with a 70-day heatmap and hatched quota bars. English & Chinese.",
+  "version": "1.0.1",
+  "description": "Minimalist, Orca-native usage, segmented multi-account quota, and reference cost sidebar. Auto-detects bound Orca accounts and Pi, with a 70-day heatmap and column-aligned quota blocks. English & Chinese.",
   "engines": {
     "orca": ">=1.4.259"
   },
@@ -79,13 +79,13 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Quiet Usage sidebar showing a 70-day soft-blue activity heatmap, three-column token breakdown, and multi-account hatched quota bars"
+    "alt": "Quiet Usage sidebar showing a 70-day soft-blue activity heatmap with compact hover bubble, three-column token breakdown, and segmented multi-account quota bars"
   },
   "screenshots": [
     {
       "path": "assets/screenshot-light.png",
       "alt": "Quiet Usage light theme showing Usage, Quotas, and Cost panels",
-      "caption": "Light theme — 70-day heatmap, three-column token totals, and hatched multi-account quota bars",
+      "caption": "Light theme — 70-day heatmap with hover bubble, three-column token totals, and segmented multi-account quota bars",
       "theme": "light"
     },
     {

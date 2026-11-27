@@ -1,9 +1,9 @@
 # Quiet Usage
 
-Quiet Usage puts tokens, remaining quota and estimated API cost in a calm, Orca-native sidebar that detects connected Orca accounts and local Pi usage, with hatched bars for comparing quotas across accounts.
+Quiet Usage puts tokens, remaining quota and estimated API cost in a calm, Orca-native sidebar that detects connected Orca accounts and local Pi usage, with segmented bars for comparing quotas across accounts at a glance.
 
-- **Usage** shows today, the last 7 days or the last 30 days. Hover over any of the 70 daily heatmap cells for its token total, or expand a tool to see usage by project.
-- **Quotas** shows accounts and limits available from Orca. Select an account to inspect its reset times. Solid blue shows remaining capacity, hatching shows usage, and red marks 15% or less remaining.
+- **Usage** shows today, the last 7 days or the last 30 days. Hover over any of the 70 daily heatmap cells for a compact floating token count, or expand a tool to see usage by project.
+- **Quotas** shows accounts and limits available from Orca in one view. Multi-account providers group all accounts into column-aligned segmented bars with soft account headers and per-account reset countdowns; hover any block for exact reset time. Solid blue shows remaining capacity, hatching shows usage, and red marks 15% or less remaining.
 - **Cost** estimates the API equivalent in USD using a bundled model rate table. Some models use approximate rates. Subscription invoices are billed separately.
 - **Language and theme** follow the Orca sidebar. Chinese locales get Chinese labels, and other locales get English. Both light and dark themes are supported.
 

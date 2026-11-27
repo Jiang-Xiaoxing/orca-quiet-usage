@@ -241,6 +241,23 @@
     --dist-bg: rgba(115, 153, 199, 0.09);
   }
 
+  .hm-wrap { position: relative; }
+  .hm-tip {
+    position: absolute;
+    z-index: 20;
+    pointer-events: none;
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: #1e293b;
+    color: white;
+    box-shadow: 0 2px 6px #0f172a26;
+    transform: translateY(calc(-100% - 6px));
+  }
+  html.dark .hm-tip { background: #e2e8f0; color: #1e293b; }
   .hm-grid {
     display: grid;
     grid-template-columns: repeat(14, minmax(0, 1fr));
@@ -350,91 +367,75 @@
   .proj-row + .proj-row { margin-top: 5px; }
   .proj-val { font-family: var(--orca-font-mono, monospace); }
 
-  /* ===== PAGE 2: QUOTA (Plan B Account Pills + Thick Hatched Bars) ===== */
-  .legend-bar {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    font-size: 11px;
-    color: var(--orca-muted-foreground, #71717a);
-    padding: 0 2px;
-  }
-  .lg-item { display: inline-flex; align-items: center; gap: 6px; }
-  .lg-solid {
-    width: 18px;
-    height: 10px;
-    border-radius: 3px;
-    background: var(--remaining);
-  }
-  .lg-hatch {
-    width: 18px;
-    height: 10px;
-    border-radius: 3px;
-    border: 1px solid var(--used-stripe);
-  }
-  .lg-hatch, .q-used {
+  /* ===== PAGE 2: QUOTA ===== */
+  .q-used {
     background: repeating-linear-gradient(45deg, var(--used-stripe) 0 1.3px, var(--used-base) 1.3px 7px);
   }
 
-  /* Plan B: Multi-Account Pill Switcher */
-  .acct-pills {
-    display: flex;
-    flex-wrap: wrap;
+  .acct-chips {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
     gap: 6px;
-    margin-bottom: 10px;
+    margin-bottom: 11px;
   }
-  .acct-pill {
-    flex: 1 1 130px;
-    min-width: 0;
-    border: 1px solid var(--orca-border, #e4e4e7);
-    background: var(--orca-muted, #f4f4f6);
-    color: var(--orca-muted-foreground, #52525b);
-    font-family: inherit;
-    border-radius: 8px;
+  .acct-chip {
+    background: var(--dist-bg);
+    border-radius: 7px;
     padding: 6px 9px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-    cursor: pointer;
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    min-width: 0;
   }
-  .acct-pill:hover {
-    background: var(--orca-accent, #ececef);
-    color: var(--orca-accent-foreground, #141414);
+  .acct-chip-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
   }
-  .acct-pill.selected {
-    background: var(--orca-card, #ffffff);
-    border-color: var(--blue-border);
-    color: var(--blue-text);
+  .acct-chip-name {
+    font-size: 12px;
     font-weight: 600;
+    color: var(--orca-foreground, #24364a);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .pill-left {
+  .acct-chip.standby .acct-chip-name {
+    font-weight: 500;
+    color: var(--orca-muted-foreground, #5b6b7d);
+  }
+  .acct-chip-tag {
+    font-size: 10.5px;
+    color: var(--orca-muted-foreground, #8494a6);
+    flex-shrink: 0;
+  }
+
+  .acct-identity {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     min-width: 0;
   }
-  .pill-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pill-pct {
-    font-weight: 700;
-    font-size: 11.5px;
+  .acct-status {
     flex-shrink: 0;
+    max-width: 55%;
+    overflow-wrap: anywhere;
+    text-align: right;
   }
   .dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--orca-muted-foreground, #a1a1aa);
+    background: #a8b3bf;
     flex-shrink: 0;
   }
   .dot.on { background: #16a34a; }
+  .dot.off {
+    background: transparent;
+    border: 1.4px solid var(--orca-muted-foreground, #9aa7b8);
+  }
 
   .acct-meta-line {
     display: flex;
@@ -478,10 +479,11 @@
     font-weight: 700;
     color: var(--blue-text);
   }
+  .q-pct.low { color: var(--orca-destructive, #dc2626); }
 
   /* Thick Hatched Progress Bar: Remaining Left Solid + Used Right Backslash */
   .q-bar {
-    height: 17px;
+    height: 14px;
     width: 100%;
     border-radius: 999px;
     border: 1px solid var(--orca-border, #dde4ec);
@@ -504,11 +506,53 @@
   }
   .q-foot {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     font-size: 10.5px;
     color: var(--orca-muted-foreground, #71717a);
     font-variant-numeric: tabular-nums;
   }
+
+  .seg-wrap { position: relative; }
+  .seg-bars {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+    gap: 6px;
+  }
+  .seg-bars .q-bar { cursor: default; }
+  .seg-bars .q-bar[data-seg-tip]:hover {
+    outline: 1.5px solid var(--blue-text);
+    outline-offset: 1px;
+  }
+  .seg-subs {
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+    gap: 6px;
+    font-size: 10.5px;
+    color: var(--orca-muted-foreground, #71717a);
+    font-variant-numeric: tabular-nums;
+  }
+  .seg-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .seg-sub.low { color: var(--orca-destructive, #dc2626); }
+  .seg-tip {
+    position: absolute;
+    z-index: 20;
+    pointer-events: none;
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: #1e293b;
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+    transform: translateY(calc(-100% - 6px));
+  }
+  html.dark .seg-tip { background: #e2e8f0; color: #1e293b; }
 
   .extra-toggle {
     width: 100%;
@@ -518,8 +562,8 @@
     color: var(--orca-muted-foreground, #71717a);
     font-family: inherit;
     font-size: 11px;
-    padding: 7px 2px 0;
-    margin-top: 8px;
+    padding: 8px 2px 0;
+    margin-top: 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -529,8 +573,8 @@
   .extra-pools {
     display: none;
     flex-direction: column;
-    gap: 9px;
-    margin-top: 8px;
+    gap: 10px;
+    margin-top: 10px;
   }
   .extra-pools.open { display: flex; }
 
@@ -702,7 +746,11 @@
       : `${b.group || t('其他模型', 'Other models')} · ${period}`;
   }
   function accountStatus(a) {
-    return a.planBadge || (a.active ? t('当前使用', 'Active account') : t('备用账号', 'Backup account'));
+    return a.active ? t('当前使用', 'Active account') : t('备用账号', 'Backup account');
+  }
+  function creditText(a) {
+    if (!a.resetCredits) return '';
+    return t(` · 含 ${a.resetCredits} 张重置券`, ` · ${a.resetCredits} reset credit${a.resetCredits === 1 ? '' : 's'}`);
   }
   document.documentElement.lang = t('zh-CN', 'en');
   document.title = t('使用概述', 'Quiet Usage');
@@ -714,7 +762,6 @@
   const state = {
     tab: 'usage',
     range: '7d',
-    selectedAccounts: {},
     expandedProviders: {},
     expandedExtraPools: {},
     data: null,
@@ -759,6 +806,19 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
+  function fmtShortClock(ms) {
+    if (!ms || ms <= 0) return '';
+    const d = new Date(ms);
+    const now = new Date();
+    const p = (x) => String(x).padStart(2, '0');
+    const hm = `${p(d.getHours())}:${p(d.getMinutes())}`;
+    const sameDay =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    return sameDay ? hm : `${p(d.getMonth() + 1)}-${p(d.getDate())} ${hm}`;
+  }
+
   function fmtResetCountdown(b) {
     if (b.usedPercent === 0 && (!b.resetsAt || b.resetsAt <= 0)) return t('未消耗', 'Unused');
     if (!b.resetsAt || b.resetsAt <= 0) return t('重置时间未知', 'Reset time unavailable');
@@ -776,12 +836,27 @@
     return zh ? `${parts.join(' ')}后重置` : `Resets in ${parts.join(' ')}`;
   }
 
+  function fmtCompactCountdown(b) {
+    if (!b) return '—';
+    if (b.usedPercent === 0 && (!b.resetsAt || b.resetsAt <= 0)) return t('未消耗', 'Unused');
+    if (!b.resetsAt || b.resetsAt <= 0) return '—';
+    const diff = b.resetsAt - Date.now();
+    if (diff <= 0) return t('已刷新', 'Due');
+    const totalMin = Math.floor(diff / 60000);
+    if (totalMin < 1) return t('<1分', '<1m');
+    const days = Math.floor(totalMin / 1440);
+    const hours = Math.floor((totalMin % 1440) / 60);
+    const mins = totalMin % 60;
+    if (days > 0) return zh ? `${days}天${hours}时` : `${days}d ${hours}h`;
+    if (hours > 0) return zh ? `${hours}时${mins}分` : `${hours}h ${mins}m`;
+    return zh ? `${mins}分` : `${mins}m`;
+  }
+
   function savePrefs() {
     try {
       orca.plugin.request('usage.savePrefs', {
         tab: state.tab,
-        range: state.range,
-        selectedAccounts: state.selectedAccounts
+        range: state.range
       }).catch(() => {});
     } catch {}
   }
@@ -841,7 +916,8 @@
 
     const cellsHtml = hm.cells.map((c, idx) => {
       const cls = c.level ? 'cell l' + c.level : 'cell';
-      return `<span class="${cls}" data-hm-idx="${idx}"></span>`;
+      const label = `${dateLabel(c.dateKey)} · ${fmtTokens(c.totalTokens)} ${t('Token', 'tokens')}`;
+      return `<span class="${cls}" data-hm-idx="${idx}" role="img" aria-label="${esc(label)}"></span>`;
     }).join('');
 
     const providersHtml = r.providers.length === 0
@@ -896,7 +972,10 @@
           <span class="pill" id="hm-hover-pill">${esc(peak)}</span>
         </div>
         <div class="card-desc">${zh ? `${esc(toolsList)} 的综合 Token 活动` : `Token activity across ${esc(toolsList)}`}</div>
-        <div class="hm-grid" id="hm-grid">${cellsHtml}</div>
+        <div class="hm-wrap">
+          <div class="hm-grid" id="hm-grid">${cellsHtml}</div>
+          <span class="hm-tip" aria-hidden="true" hidden></span>
+        </div>
         <div class="hm-foot">
           <span>${esc(dateLabel(hm.cells[0]?.dateKey))}</span>
           <span class="legend">
@@ -928,18 +1007,19 @@
       </div>
     `;
 
-    const hoverPill = document.getElementById('hm-hover-pill');
-    const grid = document.getElementById('hm-grid');
-    if (grid && hoverPill) {
-      grid.addEventListener('mouseover', (e) => {
-        const target = e.target.closest('[data-hm-idx]');
-        const c = target && hm.cells[Number(target.dataset.hmIdx)];
-        hoverPill.textContent = c ? `${dateLabel(c.dateKey)} · ${fmtTokens(c.totalTokens)} ${t("Token", "tokens")}` : peak;
-      });
-      grid.addEventListener('mouseleave', () => {
-        hoverPill.textContent = peak;
-      });
-    }
+    const grid = el.querySelector('.hm-grid');
+    const wrap = grid.parentElement;
+    const tip = wrap.querySelector('.hm-tip');
+    grid.addEventListener('mouseover', (event) => {
+      const cell = event.target.closest('[data-hm-idx]');
+      tip.hidden = !cell;
+      if (!cell) return;
+      tip.textContent = fmtTokens(hm.cells[cell.dataset.hmIdx].totalTokens);
+      const center = cell.offsetLeft + cell.offsetWidth / 2;
+      tip.style.left = Math.max(0, Math.min(center - tip.offsetWidth / 2, wrap.clientWidth - tip.offsetWidth)) + 'px';
+      tip.style.top = cell.offsetTop + 'px';
+    });
+    grid.addEventListener('mouseleave', () => { tip.hidden = true; });
 
     // Expandable provider cards
     el.querySelectorAll('.prov-head').forEach((btn) => {
@@ -961,16 +1041,84 @@
       <div class="q-item">
         <div class="q-top">
           <span class="q-label">${esc(bucketLabel(b))}</span>
-          <span class="q-pct">${zh ? `剩余 ${b.remainingPercent}%` : `${b.remainingPercent}% left`}</span>
+          <span class="q-pct ${lowCls}">${zh ? `剩余 ${b.remainingPercent}%` : `${b.remainingPercent}% left`}</span>
         </div>
         <div class="q-bar">
           <div class="q-rem ${lowCls}" style="width:${b.remainingPercent}%"></div>
           <div class="q-used ${sepCls}" style="width:${b.usedPercent}%"></div>
         </div>
         <div class="q-foot">
-          <span>${zh ? `已用 ${b.usedPercent}%` : `${b.usedPercent}% used`}</span>
           <span title="${esc(exactTip)}">${esc(countdown)}</span>
         </div>
+      </div>
+    `;
+  }
+
+  function bucketGroupKey(b) {
+    return `${b.bucketKind}|${b.group}|${b.windowMinutes || ''}`;
+  }
+
+  function collectMergedBuckets(accounts, field) {
+    const order = [];
+    const seen = new Map();
+    accounts.forEach((acc) => {
+      (acc[field] || []).forEach((b) => {
+        const key = bucketGroupKey(b);
+        if (!seen.has(key)) {
+          seen.set(key, b);
+          order.push(key);
+        }
+      });
+    });
+    return order.map((key) => ({
+      rep: seen.get(key),
+      items: accounts.map((acc) => (acc[field] || []).find((b) => bucketGroupKey(b) === key) || null)
+    }));
+  }
+
+  function renderSegmentedRow(row, accounts) {
+    const valid = row.items.filter(Boolean);
+    const avgRem = valid.length > 0
+      ? Math.round(valid.reduce((sum, b) => sum + b.remainingPercent, 0) / valid.length)
+      : 0;
+    const allLow = valid.length > 0 && valid.every((b) => b.remainingPercent <= 15);
+    const colsStyle = `--cols:${accounts.length}`;
+
+    const barsHtml = row.items.map((b, idx) => {
+      const acc = accounts[idx];
+      const fullLabel = acc.label || acc.shortLabel || (t('账号 ', 'Account ') + (idx + 1));
+      if (!b) {
+        return `<div class="q-bar" data-seg-tip="${esc(fullLabel + ' · —')}"></div>`;
+      }
+      const lowCls = b.remainingPercent <= 15 ? 'low' : '';
+      const sepCls = b.usedPercent > 0 && b.remainingPercent > 0 ? 'sep' : '';
+      const clock = fmtShortClock(b.resetsAt);
+      const resetNote = clock
+        ? (zh ? `${clock} 重置` : `Resets ${clock}`)
+        : fmtCompactCountdown(b);
+      const tipText = `${fullLabel} · ${resetNote}`;
+      return `
+        <div class="q-bar" data-seg-tip="${esc(tipText)}">
+          <div class="q-rem ${lowCls}" style="width:${b.remainingPercent}%"></div>
+          <div class="q-used ${sepCls}" style="width:${b.usedPercent}%"></div>
+        </div>
+      `;
+    }).join('');
+
+    const subsHtml = row.items.map((b) => {
+      if (!b) return `<div class="seg-sub">—</div>`;
+      const lowCls = b.remainingPercent <= 15 ? 'low' : '';
+      return `<div class="seg-sub ${lowCls}">${b.remainingPercent}% · ${esc(fmtCompactCountdown(b))}</div>`;
+    }).join('');
+
+    return `
+      <div class="q-item">
+        <div class="q-top">
+          <span class="q-label">${esc(bucketLabel(row.rep))}</span>
+          <span class="q-pct ${allLow ? 'low' : ''}">${zh ? `总剩 ${avgRem}%` : `${avgRem}% total`}</span>
+        </div>
+        <div class="seg-bars" style="${colsStyle}">${barsHtml}</div>
+        <div class="seg-subs" style="${colsStyle}">${subsHtml}</div>
       </div>
     `;
   }
@@ -992,87 +1140,95 @@
 
     const cardsHtml = q.groups.map((grp) => {
       const multi = grp.accounts.length > 1;
-      const savedId = state.selectedAccounts[grp.providerId];
-      const activeAcc =
-        grp.accounts.find((a) => a.id === savedId) ||
-        grp.accounts.find((a) => a.active) ||
-        grp.accounts[0];
+      if (!multi) {
+        const acc = grp.accounts[0];
+        const headBadge = (acc.planBadge || accountStatus(acc)) + creditText(acc);
+        const label = acc.label || t('账号 1', 'Account 1');
+        const extraKey = `${grp.providerId}::${acc.id}`;
+        const extraOpen = Boolean(state.expandedExtraPools[extraKey]);
+        const extraHtml = acc.secondaryBuckets.length > 0
+          ? `
+            <button class="extra-toggle" data-extra="${esc(extraKey)}" aria-expanded="${extraOpen}" type="button">
+              <span>${t('其他模型池 · 均剩 100%', 'Other pools · 100% left')}</span>
+              <span>${extraOpen ? t('收起 ▴', 'Hide ▴') : t('展开 ▾', 'Show ▾')}</span>
+            </button>
+            <div class="extra-pools ${extraOpen ? 'open' : ''}">
+              ${acc.secondaryBuckets.map(renderBucketBar).join('')}
+            </div>
+          `
+          : '';
+        return `
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">${esc(grp.providerName)}</span>
+              <span class="pill">${esc(headBadge)}</span>
+            </div>
+            <div class="acct-meta-line">
+              <span class="acct-identity">
+                <span class="dot ${acc.active ? 'on' : ''}" aria-hidden="true"></span>
+                <span class="acct-email-full" title="${esc(label)}">${esc(label)}</span>
+              </span>
+              <span class="acct-status">${t('同步自 Orca', 'From Orca')}</span>
+            </div>
+            <div class="q-stack">${acc.primaryBuckets.map(renderBucketBar).join('')}</div>
+            ${extraHtml}
+          </div>
+        `;
+      }
 
-      const accountLabel = (a) => a.label || t('账号 ', 'Account ') + (grp.accounts.indexOf(a) + 1);
-      const pillsHtml = multi
-        ? `<div class="acct-pills">
-            ${grp.accounts.map((a) => `
-              <button class="acct-pill ${a.id === activeAcc.id ? 'selected' : ''}" data-prov="${esc(grp.providerId)}" data-acc="${esc(a.id)}" title="${esc(accountLabel(a))}" type="button">
-                <span class="pill-left">
-                  <span class="dot ${a.active ? 'on' : ''}"></span>
-                  <span class="pill-text">${esc(a.shortLabel || accountLabel(a))}</span>
-                </span>
-                <span class="pill-pct">${a.primaryRemainingPct !== null ? a.primaryRemainingPct + '%' : '—'}</span>
-              </button>
-            `).join('')}
-          </div>`
-        : '';
+      const colsStyle = `--cols:${grp.accounts.length}`;
+      const showChipTag = grp.accounts.length <= 2;
+      const headBadge = t(`${grp.accounts.length} 个账号`, `${grp.accounts.length} accounts`);
 
-      const creditText = activeAcc.resetCredits > 0 ? t(` · 含 ${activeAcc.resetCredits} 张重置券`, ` · ${activeAcc.resetCredits} reset credit${activeAcc.resetCredits === 1 ? '' : 's'}`) : '';
-      const headBadge = multi
-        ? t(`${grp.accounts.length} 个账号 · 点胶囊切换`, `${grp.accounts.length} accounts`)
-        : `${accountStatus(activeAcc)}${creditText}`;
+      const chipsHtml = grp.accounts.map((acc, idx) => {
+        const fullLabel = acc.label || t('账号 ', 'Account ') + (idx + 1);
+        const shortName = acc.shortLabel || (acc.label ? acc.label.split('@')[0] : t('账号 ', 'Acct ') + (idx + 1));
+        const chipTitle = [fullLabel, acc.planBadge, acc.resetCredits ? creditText(acc).replace(/^ · /, '') : ''].filter(Boolean).join(' · ');
+        const tagHtml = showChipTag
+          ? `<span class="acct-chip-tag">${acc.active ? t('当前', 'Active') : t('备用', 'Backup')}</span>`
+          : '';
+        return `
+          <div class="acct-chip ${acc.active ? '' : 'standby'}" title="${esc(chipTitle)}">
+            <span class="acct-chip-left">
+              <span class="dot ${acc.active ? 'on' : 'off'}" aria-hidden="true"></span>
+              <span class="acct-chip-name">${esc(shortName)}</span>
+            </span>
+            ${tagHtml}
+          </div>
+        `;
+      }).join('');
 
-      const metaLine = multi
-        ? `<div class="acct-meta-line">
-            <span class="acct-email-full" title="${esc(accountLabel(activeAcc))}">${esc(accountLabel(activeAcc))}</span>
-            <span>${esc(accountStatus(activeAcc))}${esc(creditText)}</span>
-          </div>`
-        : `<div class="acct-meta-line">
-            <span class="acct-email-full" title="${esc(accountLabel(activeAcc))}">${esc(accountLabel(activeAcc))}</span>
-            <span>${t('同步自 Orca', 'From Orca')}</span>
-          </div>`;
-
-      const primaryHtml = activeAcc.primaryBuckets.map(renderBucketBar).join('');
-
-      const extraKey = `${grp.providerId}::${activeAcc.id}`;
+      const primaryRows = collectMergedBuckets(grp.accounts, 'primaryBuckets');
+      const secondaryRows = collectMergedBuckets(grp.accounts, 'secondaryBuckets');
+      const extraKey = `${grp.providerId}::merged-extra`;
       const extraOpen = Boolean(state.expandedExtraPools[extraKey]);
-      const extraHtml = activeAcc.secondaryBuckets.length > 0
+      const extraHtml = secondaryRows.length > 0
         ? `
-          <button class="extra-toggle" data-extra="${esc(extraKey)}" type="button">
+          <button class="extra-toggle" data-extra="${esc(extraKey)}" aria-expanded="${extraOpen}" type="button">
             <span>${t('其他模型池 · 均剩 100%', 'Other pools · 100% left')}</span>
             <span>${extraOpen ? t('收起 ▴', 'Hide ▴') : t('展开 ▾', 'Show ▾')}</span>
           </button>
           <div class="extra-pools ${extraOpen ? 'open' : ''}">
-            ${activeAcc.secondaryBuckets.map(renderBucketBar).join('')}
+            ${secondaryRows.map((row) => renderSegmentedRow(row, grp.accounts)).join('')}
           </div>
         `
         : '';
 
       return `
-        <div class="card">
+        <div class="card seg-wrap">
           <div class="card-head">
             <span class="card-title">${esc(grp.providerName)}</span>
             <span class="pill">${esc(headBadge)}</span>
           </div>
-          ${pillsHtml}
-          ${metaLine}
-          <div class="q-stack">${primaryHtml}</div>
+          <div class="acct-chips" style="${colsStyle}">${chipsHtml}</div>
+          <div class="q-stack">${primaryRows.map((row) => renderSegmentedRow(row, grp.accounts)).join('')}</div>
           ${extraHtml}
+          <span class="seg-tip" aria-hidden="true" hidden></span>
         </div>
       `;
     }).join('');
 
-    el.innerHTML = `
-      <div class="legend-bar">
-        <span class="lg-item"><span class="lg-solid"></span>${t('剩余可用', 'Remaining')}</span>
-        <span class="lg-item"><span class="lg-hatch"></span>${t('已消耗（反斜杠）', 'Used')}</span>
-      </div>
-      ${cardsHtml}
-    `;
-
-    el.querySelectorAll('.acct-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.selectedAccounts[btn.dataset.prov] = btn.dataset.acc;
-        savePrefs();
-        renderQuota();
-      });
-    });
+    el.innerHTML = cardsHtml;
 
     el.querySelectorAll('.extra-toggle').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1080,6 +1236,27 @@
         state.expandedExtraPools[k] = !state.expandedExtraPools[k];
         renderQuota();
       });
+    });
+
+    el.querySelectorAll('.seg-wrap').forEach((card) => {
+      const tip = card.querySelector('.seg-tip');
+      if (!tip) return;
+      card.addEventListener('mouseover', (event) => {
+        const bar = event.target.closest('[data-seg-tip]');
+        if (!bar || !card.contains(bar)) {
+          tip.hidden = true;
+          return;
+        }
+        tip.textContent = bar.dataset.segTip;
+        tip.hidden = false;
+        const cardRect = card.getBoundingClientRect();
+        const barRect = bar.getBoundingClientRect();
+        const center = (barRect.left - cardRect.left) + barRect.width / 2;
+        const left = Math.max(8, Math.min(center - tip.offsetWidth / 2, card.clientWidth - tip.offsetWidth - 8));
+        tip.style.left = left + 'px';
+        tip.style.top = (barRect.top - cardRect.top) + 'px';
+      });
+      card.addEventListener('mouseleave', () => { tip.hidden = true; });
     });
   }
 
@@ -1201,7 +1378,6 @@
       if (prefs) {
         state.tab = prefs.tab || 'usage';
         state.range = prefs.range || '7d';
-        state.selectedAccounts = prefs.selectedAccounts || {};
       }
     } catch {}
     syncChrome();
