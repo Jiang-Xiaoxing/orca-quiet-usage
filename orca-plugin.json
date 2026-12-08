@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "quiet-usage",
   "name": "Quiet Usage",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Minimalist, Orca-native usage, segmented multi-account quota, and reference cost sidebar. Auto-detects bound Orca accounts and Pi, with a 70-day heatmap and column-aligned quota blocks. English & Chinese.",
   "engines": {
     "orca": ">=1.4.259"

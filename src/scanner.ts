@@ -461,7 +461,7 @@ export function scanLocalUsage(
     path.join(home, '.gemini', 'antigravity-cli', 'brain'),
     path.join(home, '.gemini', 'antigravity', 'brain')
   ]
-  for (const sub of ['antigravity-chat', 'antigravity-accounts']) {
+  for (const sub of ['antigravity-chat', 'antigravity-accounts', 'agy-sessions']) {
     const root = path.join(orcaData, sub)
     if (!fs.existsSync(root)) continue
     try {
