@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "quiet-usage",
   "name": "Quiet Usage",
-  "version": "1.0.4",
-  "description": "Minimalist, Orca-native usage, segmented multi-account quota, and reference cost sidebar. Auto-detects bound Orca accounts and Pi, with a 70-day heatmap and column-aligned quota blocks. English & Chinese.",
+  "version": "1.0.5",
+  "description": "Minimalist, Orca-native usage, merged multi-account quota, and reference cost sidebar. Auto-detects connected Orca tools and local sessions (Codex, Antigravity, DSH, OpenCode, Pi, Claude Code) with a 70-day heatmap and tone-banded quota bars. English & Chinese.",
   "engines": {
     "orca": ">=1.4.259"
   },
@@ -79,19 +79,19 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "Quiet Usage sidebar showing a 70-day soft-blue activity heatmap with compact hover bubble, three-column token breakdown, and segmented multi-account quota bars"
+    "alt": "Quiet Usage sidebar with a 70-day soft-blue activity heatmap, token breakdown, and merged multi-account quota bars"
   },
   "screenshots": [
     {
       "path": "assets/screenshot-light.png",
       "alt": "Quiet Usage light theme showing Usage, Quotas, and Cost panels",
-      "caption": "Light theme — 70-day heatmap with hover bubble, three-column token totals, and segmented multi-account quota bars",
+      "caption": "Light theme — 70-day heatmap, multi-tool breakdown, merged multi-account quota bars, and prepaid balances",
       "theme": "light"
     },
     {
       "path": "assets/screenshot-dark.png",
       "alt": "Quiet Usage dark theme showing Usage, Quotas, and Cost panels",
-      "caption": "Dark theme — calm low-glare slate blue palette adapting to Orca dark mode",
+      "caption": "Dark theme — calm low-glare slate blue palette adapting to Orca dark mode with merged quota bars",
       "theme": "dark"
     }
   ]

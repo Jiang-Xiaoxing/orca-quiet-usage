@@ -456,10 +456,47 @@
     flex-shrink: 0;
   }
   .dot.on { background: #16a34a; }
+  .dot.stale { background: #d97706; }
   .dot.off {
     background: transparent;
     border: 1.4px solid var(--orca-muted-foreground, #9aa7b8);
   }
+  .acct-status.stale { color: #b45309; }
+  html.dark .acct-status.stale { color: #fbbf24; }
+
+  .q-balance-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: var(--dist-bg);
+    font-variant-numeric: tabular-nums;
+  }
+  .q-balance-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .q-balance-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--orca-foreground, #141414);
+  }
+  .q-balance-sub {
+    font-size: 10.5px;
+    color: var(--orca-muted-foreground, #71717a);
+  }
+  .q-balance-val {
+    font-size: 16px;
+    font-weight: 700;
+    font-family: var(--orca-font-mono, monospace);
+    color: var(--blue-text);
+    white-space: nowrap;
+  }
+  .q-balance-val.low { color: var(--orca-destructive, #dc2626); }
 
   .acct-meta-line {
     display: flex;
@@ -1089,6 +1126,32 @@
     });
   }
 
+  function fmtCurrency(code, amount) {
+    const v = Number(amount || 0);
+    const fixed = v.toFixed(2);
+    if (code === 'CNY') return `¥${fixed}`;
+    if (code === 'USD') return `$${fixed}`;
+    if (code === 'EUR') return `€${fixed}`;
+    return `${code} ${fixed}`;
+  }
+
+  function renderBalanceRow(entry) {
+    const isLow = Number(entry.total || 0) <= 1;
+    const parts = [];
+    if (entry.toppedUp > 0) parts.push(`${t('充值', 'Topped up')} ${fmtCurrency(entry.currencyCode, entry.toppedUp)}`);
+    if (entry.granted > 0) parts.push(`${t('赠金', 'Granted')} ${fmtCurrency(entry.currencyCode, entry.granted)}`);
+    const sub = parts.join(' · ') || entry.currencyCode;
+    return `
+      <div class="q-balance-row">
+        <div class="q-balance-meta">
+          <span class="q-balance-label">${t('账户余额', 'Prepaid balance')}</span>
+          <span class="q-balance-sub">${esc(sub)}</span>
+        </div>
+        <span class="q-balance-val ${isLow ? 'low' : ''}">${esc(fmtCurrency(entry.currencyCode, entry.total))}</span>
+      </div>
+    `;
+  }
+
   function renderBucketBar(b) {
     const lowCls = b.remainingPercent <= 15 ? 'low' : '';
     const sepCls = b.usedPercent > 0 && b.remainingPercent > 0 ? 'sep' : '';
@@ -1212,8 +1275,21 @@
       const multi = grp.accounts.length > 1;
       if (!multi) {
         const acc = grp.accounts[0];
-        const headBadge = (acc.planBadge || accountStatus(acc)) + creditText(acc);
+        const isPrepaidOnly = acc.primaryBuckets.length === 0 && Array.isArray(acc.balances) && acc.balances.length > 0;
+        const headBadge = (acc.planBadge || (isPrepaidOnly ? t('按量余额', 'Prepaid') : accountStatus(acc))) + creditText(acc);
         const label = acc.label || t('账号 1', 'Account 1');
+        const dotCls = acc.stale ? 'stale' : (acc.active ? 'on' : '');
+        const staleClock = acc.updatedAt ? fmtShortClock(acc.updatedAt) : '';
+        const statusText = acc.stale
+          ? (staleClock ? t(`缓存 · ${staleClock}`, `Cached · ${staleClock}`) : t('缓存数据', 'Cached'))
+          : t('同步自 Orca', 'From Orca');
+        const statusTitle = acc.stale
+          ? (acc.statusError || t('上次同步失败，暂显示缓存额度', 'Last refresh failed; showing cached quota'))
+          : '';
+        const stackItems = [
+          ...acc.primaryBuckets.map(renderBucketBar),
+          ...(Array.isArray(acc.balances) ? acc.balances.map(renderBalanceRow) : [])
+        ].join('');
         const extraKey = `${grp.providerId}::${acc.id}`;
         const extraOpen = Boolean(state.expandedExtraPools[extraKey]);
         const extraHtml = acc.secondaryBuckets.length > 0
@@ -1235,12 +1311,12 @@
             </div>
             <div class="acct-meta-line">
               <span class="acct-identity">
-                <span class="dot ${acc.active ? 'on' : ''}" aria-hidden="true"></span>
+                <span class="dot ${dotCls}" aria-hidden="true"></span>
                 <span class="acct-email-full" title="${esc(label)}">${esc(label)}</span>
               </span>
-              <span class="acct-status">${t('同步自 Orca', 'From Orca')}</span>
+              <span class="acct-status ${acc.stale ? 'stale' : ''}" title="${esc(statusTitle)}">${esc(statusText)}</span>
             </div>
-            <div class="q-stack">${acc.primaryBuckets.map(renderBucketBar).join('')}</div>
+            <div class="q-stack">${stackItems}</div>
             ${extraHtml}
           </div>
         `;
@@ -1253,7 +1329,10 @@
       const chipsHtml = grp.accounts.map((acc, idx) => {
         const fullLabel = acc.label || t('账号 ', 'Account ') + (idx + 1);
         const shortName = acc.shortLabel || (acc.label ? acc.label.split('@')[0] : t('账号 ', 'Acct ') + (idx + 1));
-        const chipTitle = [fullLabel, acc.planBadge, acc.resetCredits ? creditText(acc).replace(/^ · /, '') : ''].filter(Boolean).join(' · ');
+        const staleNote = acc.stale
+          ? (acc.updatedAt ? t(`缓存 · ${fmtShortClock(acc.updatedAt)}`, `Cached · ${fmtShortClock(acc.updatedAt)}`) : t('缓存数据', 'Cached'))
+          : '';
+        const chipTitle = [fullLabel, acc.planBadge, acc.resetCredits ? creditText(acc).replace(/^ · /, '') : '', staleNote].filter(Boolean).join(' · ');
         const tagHtml = showChipTag
           ? `<span class="acct-chip-tag">${acc.active ? t('当前', 'Active') : t('备用', 'Backup')}</span>`
           : '';

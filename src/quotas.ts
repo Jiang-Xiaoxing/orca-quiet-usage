@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { QuotaAccountItem, QuotaBucketItem, QuotaProviderGroup } from './protocol'
+import type { QuotaAccountItem, QuotaBalanceEntry, QuotaBucketItem, QuotaProviderGroup } from './protocol'
 
 export interface OrcaAccountSnapshot {
   boundProviderIds: Set<string>
@@ -179,9 +179,43 @@ function makeBucket(
   }
 }
 
+function hasQuotaSnapshot(rl: any): boolean {
+  if (!rl || typeof rl !== 'object') return false
+  if (rl.status === 'unavailable') return false
+  if (rl.session || rl.weekly || rl.monthly) return true
+  if (Array.isArray(rl.buckets) && rl.buckets.length > 0) return true
+  if (
+    rl.prepaidBalance?.available &&
+    Array.isArray(rl.prepaidBalance.entries) &&
+    rl.prepaidBalance.entries.length > 0
+  ) {
+    return true
+  }
+  return false
+}
+
+function parsePrepaidBalances(rl: any): QuotaBalanceEntry[] {
+  if (!rl?.prepaidBalance?.available || !Array.isArray(rl.prepaidBalance.entries)) return []
+  const out: QuotaBalanceEntry[] = []
+  for (const e of rl.prepaidBalance.entries) {
+    const code = String(e?.currencyCode || '').trim().toUpperCase()
+    const total = Number(e?.total)
+    if (!code || !Number.isFinite(total)) continue
+    const granted = Number(e?.granted || 0)
+    const toppedUp = Number(e?.toppedUp || 0)
+    out.push({
+      currencyCode: code,
+      total,
+      granted: Number.isFinite(granted) ? granted : 0,
+      toppedUp: Number.isFinite(toppedUp) ? toppedUp : 0
+    })
+  }
+  return out
+}
+
 function parseAntigravityAccount(raw: any, fallbackIndex: number): QuotaAccountItem | null {
   const rl = raw?.rateLimits || raw
-  if (!rl || rl.status !== 'ok') return null
+  if (!hasQuotaSnapshot(rl)) return null
   const email: string =
     raw?.email || rl?.usageMetadata?.account?.email || ''
   const id: string = raw?.accountId || rl?.usageMetadata?.account?.id || email || `antigravity-${fallbackIndex}`
@@ -231,6 +265,8 @@ function parseAntigravityAccount(raw: any, fallbackIndex: number): QuotaAccountI
   const mergedPrimary = [...primaryBuckets, ...activeSecondary]
 
   const primary5h = mergedPrimary.find((b) => b.windowMinutes === 300) || mergedPrimary[0] || null
+  const updatedAt = typeof rl.updatedAt === 'number' && rl.updatedAt > 0 ? rl.updatedAt : null
+  const statusError = typeof rl.error === 'string' && rl.error.trim() ? rl.error.trim() : null
   return {
     id,
     label: email,
@@ -240,7 +276,10 @@ function parseAntigravityAccount(raw: any, fallbackIndex: number): QuotaAccountI
     resetCredits: 0,
     primaryRemainingPct: primary5h ? primary5h.remainingPercent : null,
     primaryBuckets: mergedPrimary,
-    secondaryBuckets: untouchedSecondary
+    secondaryBuckets: untouchedSecondary,
+    stale: rl.status !== 'ok',
+    updatedAt,
+    statusError
   }
 }
 
@@ -260,7 +299,7 @@ function parseGenericRateLimitAccount(
   rl: any,
   opts: { id: string; label: string; active: boolean }
 ): QuotaAccountItem | null {
-  if (!rl || rl.status !== 'ok') return null
+  if (!hasQuotaSnapshot(rl)) return null
   const primaryBuckets: QuotaBucketItem[] = []
   if (rl.session) {
     const mins = rl.session.windowMinutes
@@ -278,9 +317,22 @@ function parseGenericRateLimitAccount(
       makeBucket('monthly', 'monthly', rl.monthly.usedPercent, rl.monthly.resetsAt, rl.monthly.windowMinutes)
     )
   }
-  if (primaryBuckets.length === 0) return null
+  if (primaryBuckets.length === 0 && Array.isArray(rl.buckets) && rl.buckets.length > 0) {
+    const sorted = [...rl.buckets].sort((a, b) => (a.windowMinutes || 99999) - (b.windowMinutes || 99999))
+    for (const b of sorted) {
+      const mins = typeof b.windowMinutes === 'number' ? b.windowMinutes : null
+      const kind: QuotaBucketItem['bucketKind'] =
+        mins && mins >= 40000 ? 'monthly' : mins && mins >= 5000 ? 'weekly' : 'session'
+      const grp = String(b.group || b.name || kind).trim() || kind
+      primaryBuckets.push(makeBucket(kind, grp, b.usedPercent, b.resetsAt, mins))
+    }
+  }
+  const balances = parsePrepaidBalances(rl)
+  if (primaryBuckets.length === 0 && balances.length === 0) return null
 
   const credits = Number(rl.rateLimitResetCredits?.availableCount || 0)
+  const updatedAt = typeof rl.updatedAt === 'number' && rl.updatedAt > 0 ? rl.updatedAt : null
+  const statusError = typeof rl.error === 'string' && rl.error.trim() ? rl.error.trim() : null
   return {
     id: opts.id,
     label: opts.label,
@@ -288,9 +340,13 @@ function parseGenericRateLimitAccount(
     active: opts.active,
     planBadge: formatPlanName(rl.planType),
     resetCredits: Number.isFinite(credits) ? credits : 0,
-    primaryRemainingPct: primaryBuckets[0].remainingPercent,
+    primaryRemainingPct: primaryBuckets.length > 0 ? primaryBuckets[0].remainingPercent : null,
     primaryBuckets,
-    secondaryBuckets: []
+    secondaryBuckets: [],
+    ...(balances.length > 0 ? { balances } : {}),
+    stale: rl.status !== 'ok',
+    updatedAt,
+    statusError
   }
 }
 
@@ -311,6 +367,9 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
     ])
     const groups: QuotaProviderGroup[] = []
 
+    if (rl.opencodeGoApiKeyConfigured) boundProviderIds.add('opencode')
+    if (rl.deepseekApiKeyConfigured) boundProviderIds.add('dsh')
+
     // 1. Antigravity (multi-account native support)
     const agyAccounts: QuotaAccountItem[] = []
     if (Array.isArray(rl.antigravityAccounts) && rl.antigravityAccounts.length > 0) {
@@ -318,7 +377,7 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
         const parsed = parseAntigravityAccount(acc, idx)
         if (parsed) agyAccounts.push(parsed)
       })
-    } else if (rl.antigravity?.status === 'ok') {
+    } else if (hasQuotaSnapshot(rl.antigravity)) {
       const parsed = parseAntigravityAccount(rl.antigravity, 0)
       if (parsed) agyAccounts.push(parsed)
     }
@@ -328,29 +387,49 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
       groups.push({ providerId: 'antigravity', providerName: 'Antigravity', accounts: agyAccounts })
     }
 
-    // 2. Codex (active + inactiveCodexAccounts)
+    // 2. Codex (active + inactiveCodexAccounts, deduplicating codex-system-default if same account)
     const codexAccounts: QuotaAccountItem[] = []
-    if (rl.codex?.status === 'ok') {
-      const activeEmail =
-        res.codex?.accounts?.find((a: any) => a.id === res.codex?.activeAccountId)?.email ||
-        res.codex?.systemDefault?.email ||
-        ''
+    const seenCodexProviderIds = new Set<string>()
+    const seenCodexEmails = new Set<string>()
+    if (hasQuotaSnapshot(rl.codex)) {
+      const activeMeta = res.codex?.accounts?.find((a: any) => a.id === res.codex?.activeAccountId)
+      const activeEmail = activeMeta?.email || res.codex?.systemDefault?.email || ''
+      const activePid = activeMeta?.providerAccountId || res.codex?.systemDefault?.providerAccountId || ''
       const parsed = parseGenericRateLimitAccount(rl.codex, {
         id: res.codex?.activeAccountId || activeEmail || 'default',
         label: activeEmail,
         active: true
       })
-      if (parsed) codexAccounts.push(parsed)
+      if (parsed) {
+        codexAccounts.push(parsed)
+        if (activePid) seenCodexProviderIds.add(String(activePid))
+        if (activeEmail) seenCodexEmails.add(activeEmail.toLowerCase())
+      }
     }
     if (Array.isArray(rl.inactiveCodexAccounts)) {
       rl.inactiveCodexAccounts.forEach((acc: any, idx: number) => {
-        const email = acc?.email || acc?.label || ''
+        const isSysDefault = acc?.accountId === 'codex-system-default'
+        const managedMeta = res.codex?.accounts?.find((a: any) => a.id === acc?.accountId)
+        const email =
+          acc?.email ||
+          acc?.label ||
+          managedMeta?.email ||
+          (isSysDefault ? res.codex?.systemDefault?.email || '' : '')
+        const pid =
+          managedMeta?.providerAccountId ||
+          (isSysDefault ? res.codex?.systemDefault?.providerAccountId || '' : '')
+        if (pid && seenCodexProviderIds.has(String(pid))) return
+        if (email && seenCodexEmails.has(email.toLowerCase())) return
         const parsed = parseGenericRateLimitAccount(acc?.rateLimits || acc, {
           id: acc?.accountId || email || `backup-${idx}`,
           label: email,
           active: false
         })
-        if (parsed) codexAccounts.push(parsed)
+        if (parsed) {
+          codexAccounts.push(parsed)
+          if (pid) seenCodexProviderIds.add(String(pid))
+          if (email) seenCodexEmails.add(email.toLowerCase())
+        }
       })
     }
     if (codexAccounts.length > 0) {
@@ -360,7 +439,8 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
 
     // 3. Claude (active + inactiveClaudeAccounts)
     const claudeAccounts: QuotaAccountItem[] = []
-    if (rl.claude?.status === 'ok') {
+    const seenClaudeEmails = new Set<string>()
+    if (hasQuotaSnapshot(rl.claude)) {
       const activeEmail =
         res.claude?.accounts?.find((a: any) => a.id === res.claude?.activeAccountId)?.email ||
         ''
@@ -369,17 +449,25 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
         label: activeEmail,
         active: true
       })
-      if (parsed) claudeAccounts.push(parsed)
+      if (parsed) {
+        claudeAccounts.push(parsed)
+        if (activeEmail) seenClaudeEmails.add(activeEmail.toLowerCase())
+      }
     }
     if (Array.isArray(rl.inactiveClaudeAccounts)) {
       rl.inactiveClaudeAccounts.forEach((acc: any, idx: number) => {
-        const email = acc?.email || acc?.label || ''
+        const managedMeta = res.claude?.accounts?.find((a: any) => a.id === acc?.accountId)
+        const email = acc?.email || acc?.label || managedMeta?.email || ''
+        if (email && seenClaudeEmails.has(email.toLowerCase())) return
         const parsed = parseGenericRateLimitAccount(acc?.rateLimits || acc, {
           id: acc?.accountId || email || `backup-${idx}`,
           label: email,
           active: false
         })
-        if (parsed) claudeAccounts.push(parsed)
+        if (parsed) {
+          claudeAccounts.push(parsed)
+          if (email) seenClaudeEmails.add(email.toLowerCase())
+        }
       })
     }
     if (claudeAccounts.length > 0) {
@@ -387,7 +475,7 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
       groups.push({ providerId: 'claude', providerName: 'Claude', accounts: claudeAccounts })
     }
 
-    // 4. Other Orca-supported providers (known aliases + auto-discovery for any new status === 'ok' provider)
+    // 4. Other Orca-supported providers (known aliases + auto-discovery for any provider with quota data)
     const extraSpecs: Array<[string, string, string]> = [
       ['gemini', 'gemini', 'Gemini CLI'],
       ['opencodeGo', 'opencode', 'OpenCode Go'],
@@ -403,12 +491,16 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
     for (const [rlKey, providerId, displayName] of extraSpecs) {
       handledRlKeys.add(rlKey)
       const entry = rl[rlKey]
-      if (entry?.status === 'ok') {
+      if (entry?.status === 'ok' || hasQuotaSnapshot(entry)) {
         boundProviderIds.add(providerId)
         providerLabels.set(providerId, providerId === 'opencode' ? 'OpenCode' : displayName)
+        const defaultLabel =
+          providerId === 'dsh' && entry?.usageMetadata?.credentialSource === 'env'
+            ? 'DeepSeek API'
+            : displayName
         const parsed = parseGenericRateLimitAccount(entry, {
           id: `${providerId}:default`,
-          label: entry?.usageMetadata?.account?.email || displayName,
+          label: entry?.usageMetadata?.account?.email || defaultLabel,
           active: true
         })
         if (parsed) {
@@ -417,11 +509,11 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
       }
     }
 
-    // Dynamic fallback: pick up any future Orca rateLimits provider whose status === 'ok'
+    // Dynamic fallback: pick up any future Orca rateLimits provider with valid or cached quota data
     for (const [rlKey, entry] of Object.entries(rl)) {
       if (handledRlKeys.has(rlKey)) continue
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
-      if ((entry as any).status !== 'ok') continue
+      if ((entry as any).status !== 'ok' && !hasQuotaSnapshot(entry)) continue
       const providerId = normalizeProviderId(String((entry as any).provider || rlKey))
       if (!providerId) continue
       const displayName = rlKey.charAt(0).toUpperCase() + rlKey.slice(1)

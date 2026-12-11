@@ -66,6 +66,13 @@ export interface QuotaBucketItem {
   windowMinutes: number | null
 }
 
+export interface QuotaBalanceEntry {
+  currencyCode: string
+  total: number
+  granted: number
+  toppedUp: number
+}
+
 export interface QuotaAccountItem {
   id: string
   label: string
@@ -76,6 +83,10 @@ export interface QuotaAccountItem {
   primaryRemainingPct: number | null
   primaryBuckets: QuotaBucketItem[]
   secondaryBuckets: QuotaBucketItem[]
+  balances?: QuotaBalanceEntry[]
+  stale?: boolean
+  updatedAt?: number | null
+  statusError?: string | null
 }
 
 export interface QuotaProviderGroup {
