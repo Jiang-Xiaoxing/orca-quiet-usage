@@ -6,8 +6,44 @@ import type { QuotaAccountItem, QuotaBucketItem, QuotaProviderGroup } from './pr
 
 export interface OrcaAccountSnapshot {
   boundProviderIds: Set<string>
+  providerLabels: Map<string, string>
   groups: QuotaProviderGroup[]
   error: string | null
+}
+
+export interface InstalledAgentInfo {
+  id: string
+  name: string
+}
+
+export function normalizeProviderId(raw: string): string {
+  const s = (raw || '').trim().toLowerCase()
+  if (!s) return ''
+  if (s === 'opencodego' || s === 'opencode-go' || s === 'opencode2') return 'opencode'
+  if (s === 'deepseek' || s === 'deepseek-harness') return 'dsh'
+  if (s === 'claude-code') return 'claude'
+  if (s === 'gemini-cli') return 'gemini'
+  if (s === 'kimi-code') return 'kimi'
+  return s
+}
+
+export async function fetchOrcaInstalledAgents(): Promise<InstalledAgentInfo[]> {
+  try {
+    const raw = await execOrcaJson(['agent', 'installed', '--json'])
+    const list = Array.isArray(raw?.result?.agents) ? raw.result.agents : []
+    const seen = new Map<string, string>()
+    for (const item of list) {
+      const id = normalizeProviderId(String(item?.id || ''))
+      if (!id) continue
+      if (!seen.has(id)) {
+        const name = id === 'dsh' ? 'DSH' : id === 'opencode' ? 'OpenCode' : String(item?.name || id)
+        seen.set(id, name)
+      }
+    }
+    return Array.from(seen.entries()).map(([id, name]) => ({ id, name }))
+  } catch {
+    return []
+  }
 }
 
 function buildOrcaCliEnv(): NodeJS.ProcessEnv {
@@ -264,6 +300,15 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
     const res = raw?.result || {}
     const rl = res.rateLimits || {}
     const boundProviderIds = new Set<string>()
+    const providerLabels = new Map<string, string>()
+    const handledRlKeys = new Set<string>([
+      'antigravity',
+      'antigravityAccounts',
+      'codex',
+      'inactiveCodexAccounts',
+      'claude',
+      'inactiveClaudeAccounts'
+    ])
     const groups: QuotaProviderGroup[] = []
 
     // 1. Antigravity (multi-account native support)
@@ -342,10 +387,12 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
       groups.push({ providerId: 'claude', providerName: 'Claude', accounts: claudeAccounts })
     }
 
-    // 4. Other Orca-supported providers (auto-appear only when bound & status === 'ok')
+    // 4. Other Orca-supported providers (known aliases + auto-discovery for any new status === 'ok' provider)
     const extraSpecs: Array<[string, string, string]> = [
       ['gemini', 'gemini', 'Gemini CLI'],
       ['opencodeGo', 'opencode', 'OpenCode Go'],
+      ['deepseek', 'dsh', 'DSH'],
+      ['copilot', 'copilot', 'GitHub Copilot'],
       ['kimi', 'kimi', 'Kimi Code'],
       ['cursor', 'cursor', 'Cursor'],
       ['minimax', 'minimax', 'MiniMax'],
@@ -354,9 +401,11 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
       ['muse', 'muse', 'Muse']
     ]
     for (const [rlKey, providerId, displayName] of extraSpecs) {
+      handledRlKeys.add(rlKey)
       const entry = rl[rlKey]
       if (entry?.status === 'ok') {
         boundProviderIds.add(providerId)
+        providerLabels.set(providerId, providerId === 'opencode' ? 'OpenCode' : displayName)
         const parsed = parseGenericRateLimitAccount(entry, {
           id: `${providerId}:default`,
           label: entry?.usageMetadata?.account?.email || displayName,
@@ -368,10 +417,31 @@ export async function fetchOrcaAccountSnapshot(): Promise<OrcaAccountSnapshot> {
       }
     }
 
-    return { boundProviderIds, groups, error: null }
+    // Dynamic fallback: pick up any future Orca rateLimits provider whose status === 'ok'
+    for (const [rlKey, entry] of Object.entries(rl)) {
+      if (handledRlKeys.has(rlKey)) continue
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+      if ((entry as any).status !== 'ok') continue
+      const providerId = normalizeProviderId(String((entry as any).provider || rlKey))
+      if (!providerId) continue
+      const displayName = rlKey.charAt(0).toUpperCase() + rlKey.slice(1)
+      boundProviderIds.add(providerId)
+      if (!providerLabels.has(providerId)) providerLabels.set(providerId, displayName)
+      const parsed = parseGenericRateLimitAccount(entry, {
+        id: `${providerId}:default`,
+        label: (entry as any)?.usageMetadata?.account?.email || displayName,
+        active: true
+      })
+      if (parsed && !groups.some((g) => g.providerId === providerId)) {
+        groups.push({ providerId, providerName: displayName, accounts: [parsed] })
+      }
+    }
+
+    return { boundProviderIds, providerLabels, groups, error: null }
   } catch (err) {
     return {
       boundProviderIds: new Set<string>(),
+      providerLabels: new Map<string, string>(),
       groups: [],
       error: err instanceof Error ? err.message : String(err)
     }

@@ -1,6 +1,8 @@
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { computeCostUsd, normalizeModelLabel } from './pricing'
 import type {
   HeatmapCell,
@@ -38,13 +40,90 @@ interface ParsedFileCache {
 
 const fileCache = new Map<string, ParsedFileCache>()
 
-const PROVIDER_META: Record<string, { name: string; mono: string }> = {
+export const PROVIDER_META: Record<string, { name: string; mono: string }> = {
   codex: { name: 'Codex', mono: 'CX' },
   antigravity: { name: 'Antigravity', mono: 'AG' },
+  dsh: { name: 'DSH', mono: 'DS' },
+  opencode: { name: 'OpenCode', mono: 'OC' },
   pi: { name: 'Pi', mono: 'PI' },
   claude: { name: 'Claude', mono: 'CL' },
   gemini: { name: 'Gemini', mono: 'GM' },
-  opencode: { name: 'OpenCode', mono: 'OC' }
+  copilot: { name: 'Copilot', mono: 'CP' },
+  kimi: { name: 'Kimi', mono: 'KM' },
+  cursor: { name: 'Cursor', mono: 'CR' },
+  minimax: { name: 'MiniMax', mono: 'MM' },
+  grok: { name: 'Grok', mono: 'GK' },
+  zcode: { name: 'ZCode', mono: 'ZC' },
+  muse: { name: 'Muse', mono: 'MS' }
+}
+
+export const LOCAL_PARSER_PROVIDERS = new Set([
+  'codex',
+  'antigravity',
+  'dsh',
+  'opencode',
+  'pi',
+  'claude'
+])
+
+function resolveProviderMeta(
+  id: string,
+  customLabels?: Map<string, string>
+): { name: string; mono: string } {
+  const known = PROVIDER_META[id]
+  if (known) return known
+  const custom = customLabels?.get(id)
+  const name = custom || (id ? id.charAt(0).toUpperCase() + id.slice(1) : 'Unknown')
+  return { name, mono: name.slice(0, 2).toUpperCase() }
+}
+
+const ZSTD_MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd])
+
+function forEachDshJsonLine(buf: Buffer, isZstd: boolean, visitor: (line: string) => void): void {
+  if (!isZstd) {
+    for (const line of buf.toString('utf8').split(/\r?\n/)) {
+      if (line && line[0] === '{') visitor(line)
+    }
+    return
+  }
+  const decompress = (zlib as any).zstdDecompressSync as ((input: Buffer) => Buffer) | undefined
+  if (typeof decompress !== 'function') return
+  let pos = 0
+  const starts: number[] = []
+  while (true) {
+    const idx = buf.indexOf(ZSTD_MAGIC, pos)
+    if (idx === -1) break
+    starts.push(idx)
+    pos = idx + 4
+  }
+  for (let i = 0; i < starts.length; i++) {
+    const end = i + 1 < starts.length ? starts[i + 1] : buf.length
+    try {
+      const text = decompress(buf.subarray(starts[i], end)).toString('utf8')
+      if (
+        !text.includes('"type":"session"') &&
+        !text.includes('"type":"model/selection"') &&
+        !text.includes('"type":"assistant/message"')
+      ) {
+        continue
+      }
+      for (const line of text.split(/\r?\n/)) {
+        if (line && line[0] === '{') visitor(line)
+      }
+    } catch {
+      // Skip malformed/incomplete trailing frame if a session is mid-write
+    }
+  }
+}
+
+function getSqliteDatabaseSync(): (new (path: string, opts?: any) => any) | null {
+  try {
+    const req = createRequire(import.meta.url)
+    const mod = req('node:sqlite')
+    return mod?.DatabaseSync || null
+  } catch {
+    return null
+  }
 }
 
 function getOrcaAppDataDir(): string {
@@ -402,10 +481,191 @@ function parseClaudeFile(filePath: string, stat: fs.Stats): ParsedFileCache {
   return res
 }
 
+function parseDshFile(filePath: string, stat: fs.Stats): ParsedFileCache {
+  const cached = fileCache.get(filePath)
+  if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+    return cached
+  }
+  const buf = fs.readFileSync(filePath)
+  let sessionId = path.basename(path.dirname(filePath)) || path.basename(filePath)
+  let cwd = ''
+  let currentModel = 'deepseek'
+  const events: UsageEvent[] = []
+
+  forEachDshJsonLine(buf, filePath.endsWith('.zstd'), (line) => {
+    if (
+      !line.includes('"type":"session"') &&
+      !line.includes('"type":"model/selection"') &&
+      !line.includes('"type":"assistant/message"')
+    ) {
+      return
+    }
+    let obj: any
+    try {
+      obj = JSON.parse(line)
+    } catch {
+      return
+    }
+    if (obj.type === 'session') {
+      if (obj.id) sessionId = String(obj.id)
+      if (obj.cwd) cwd = String(obj.cwd)
+      return
+    }
+    if (obj.type === 'model/selection' && obj.data?.model) {
+      currentModel = String(obj.data.model)
+      return
+    }
+    if (obj.type === 'assistant/message' && obj.data?.usage) {
+      const u = obj.data.usage
+      const input = Number(u.inputTokens || u.input_tokens || 0)
+      const cacheRead = Number(u.cacheReadTokens || u.cache_read_tokens || 0)
+      const cacheWrite = Number(u.cacheWriteTokens || u.cache_write_tokens || 0)
+      const output = Number(u.outputTokens || u.output_tokens || 0)
+      const reasoning = Number(u.reasoningTokens || u.reasoning_tokens || 0)
+      if (input + cacheRead + cacheWrite + output <= 0) return
+
+      const model = String(obj.data?.message?.source?.model || currentModel || 'deepseek')
+      const ts = parseTimestamp(obj.time || obj.timestamp, stat.mtimeMs)
+      events.push({
+        providerId: 'dsh',
+        sessionId,
+        timestampMs: ts,
+        model,
+        project: cwd,
+        input,
+        cacheRead,
+        cacheWrite,
+        output,
+        reasoning
+      })
+    }
+  })
+
+  const res: ParsedFileCache = { mtimeMs: stat.mtimeMs, size: stat.size, sessionId, cwd, events }
+  fileCache.set(filePath, res)
+  return res
+}
+
+interface CachedOpenCodeDb {
+  sig: string
+  events: UsageEvent[]
+}
+
+const opencodeDbCache = new Map<string, CachedOpenCodeDb>()
+
+function parseOpenCodeDb(
+  dbPath: string,
+  workspaces: WorkspaceHint[],
+  sessionProjectMap: Map<string, string>
+): UsageEvent[] {
+  if (!fs.existsSync(dbPath)) return []
+  let sig = ''
+  try {
+    const st = fs.statSync(dbPath)
+    sig = `${st.mtimeMs}:${st.size}`
+    const walPath = `${dbPath}-wal`
+    if (fs.existsSync(walPath)) {
+      const wst = fs.statSync(walPath)
+      sig += `|${wst.mtimeMs}:${wst.size}`
+    }
+  } catch {
+    return []
+  }
+
+  const cached = opencodeDbCache.get(dbPath)
+  if (cached && cached.sig === sig) {
+    return cached.events
+  }
+
+  const DatabaseSync = getSqliteDatabaseSync()
+  if (!DatabaseSync) return []
+
+  const events: UsageEvent[] = []
+  let db: any = null
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true })
+    const tableRows = db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all() as Array<{ name: string }>
+    const tableSet = new Set(tableRows.map((r) => r.name))
+
+    const sessionTable = tableSet.has('session_v2') ? 'session_v2' : tableSet.has('session') ? 'session' : null
+    const msgTable = tableSet.has('session_message') ? 'session_message' : tableSet.has('message') ? 'message' : null
+    if (!msgTable) {
+      opencodeDbCache.set(dbPath, { sig, events })
+      return events
+    }
+
+    const sessionCwd = new Map<string, string>()
+    if (sessionTable) {
+      try {
+        const sRows = db.prepare(`SELECT id, directory FROM ${sessionTable}`).all() as Array<{ id: string; directory?: string }>
+        for (const r of sRows) {
+          if (r.id && r.directory) sessionCwd.set(String(r.id), String(r.directory))
+        }
+      } catch {}
+    }
+
+    const mCols = (db.prepare(`PRAGMA table_info(${msgTable})`).all() as Array<{ name: string }>).map((c) => c.name)
+    const hasType = mCols.includes('type')
+    const query = hasType
+      ? `SELECT session_id, time_created, data FROM ${msgTable} WHERE type = 'assistant' AND data LIKE '%tokens%'`
+      : `SELECT session_id, time_created, data FROM ${msgTable} WHERE data LIKE '%tokens%'`
+    const rows = db.prepare(query).all() as Array<{ session_id: string; time_created: number; data: string }>
+
+    for (const row of rows) {
+      if (!row.data) continue
+      let d: any
+      try {
+        d = JSON.parse(row.data)
+      } catch {
+        continue
+      }
+      const t = d.tokens
+      if (!t || typeof t !== 'object') continue
+      const input = Number(t.input || 0)
+      const rawOut = Number(t.output || 0)
+      const reasoning = Number(t.reasoning || 0)
+      const output = rawOut + reasoning
+      const cacheRead = Number(t.cache?.read || 0)
+      const cacheWrite = Number(t.cache?.write || 0)
+      if (input + cacheRead + cacheWrite + output <= 0) continue
+
+      const sid = String(row.session_id || '')
+      const model = String(d.model?.id || d.modelID || d.model || 'unknown')
+      const ts = parseTimestamp(d.time?.completed || d.time?.created || row.time_created, Date.now())
+      const cwd = sessionCwd.get(sid) || ''
+      const proj = sessionProjectMap.get(sid) || resolveProjectName(cwd, workspaces, '')
+
+      events.push({
+        providerId: 'opencode',
+        sessionId: sid,
+        timestampMs: ts,
+        model,
+        project: proj,
+        input,
+        cacheRead,
+        cacheWrite,
+        output,
+        reasoning
+      })
+    }
+  } catch {
+    return cached?.events || []
+  } finally {
+    try {
+      db?.close()
+    } catch {}
+  }
+
+  opencodeDbCache.set(dbPath, { sig, events })
+  return events
+}
+
 export interface ScanResult {
   events: UsageEvent[]
   localProviderIds: Set<string>
   piConfigured: boolean
+  dshConfigured: boolean
+  opencodeConfigured: boolean
 }
 
 export function scanLocalUsage(
@@ -538,7 +798,61 @@ export function scanLocalUsage(
     } catch {}
   }
 
-  return { events, localProviderIds, piConfigured }
+  // 5. DeepSeek Harness (dsh) sessions (~/.dsh/sessions/**/*.jsonl.zstd or *.jsonl)
+  const dshRoot = path.join(home, '.dsh')
+  const dshSessionsDir = path.join(dshRoot, 'sessions')
+  const dshConfigured = fs.existsSync(dshSessionsDir) || fs.existsSync(path.join(dshRoot, 'profiles'))
+  const scanCutoffMs = Date.now() - 75 * 86_400_000
+  const dshBySession = new Map<string, { file: string; stat: fs.Stats }>()
+  for (const f of walkFiles(dshSessionsDir, (n) => n.endsWith('.jsonl.zstd') || n.endsWith('.jsonl'), 4)) {
+    try {
+      const st = fs.statSync(f)
+      if (st.mtimeMs < scanCutoffMs) continue
+      const key = path.basename(path.dirname(f)) || path.basename(f)
+      const prev = dshBySession.get(key)
+      if (!prev || st.size > prev.stat.size) dshBySession.set(key, { file: f, stat: st })
+    } catch {}
+  }
+  for (const { file, stat } of dshBySession.values()) {
+    try {
+      const parsed = parseDshFile(file, stat)
+      if (parsed.events.length > 0) {
+        localProviderIds.add('dsh')
+        const proj =
+          sessionProjectMap.get(parsed.sessionId) ||
+          resolveProjectName(parsed.cwd, workspaces, '')
+        for (const ev of parsed.events) {
+          events.push({ ...ev, project: proj })
+        }
+      }
+    } catch {}
+  }
+
+  // 6. OpenCode SQLite database (~/.local/share/opencode/opencode.db)
+  const ocCandidates = new Set<string>([
+    path.join(home, '.local', 'share', 'opencode', 'opencode.db')
+  ])
+  if (process.env.XDG_DATA_HOME) {
+    ocCandidates.add(path.join(process.env.XDG_DATA_HOME, 'opencode', 'opencode.db'))
+  }
+  if (process.platform === 'win32') {
+    if (process.env.APPDATA) ocCandidates.add(path.join(process.env.APPDATA, 'opencode', 'opencode.db'))
+    if (process.env.LOCALAPPDATA) ocCandidates.add(path.join(process.env.LOCALAPPDATA, 'opencode', 'opencode.db'))
+  }
+  let opencodeConfigured = false
+  for (const dbPath of ocCandidates) {
+    if (!fs.existsSync(dbPath)) continue
+    opencodeConfigured = true
+    try {
+      const ocEvents = parseOpenCodeDb(dbPath, workspaces, sessionProjectMap)
+      if (ocEvents.length > 0) {
+        localProviderIds.add('opencode')
+        for (const ev of ocEvents) events.push(ev)
+      }
+    } catch {}
+  }
+
+  return { events, localProviderIds, piConfigured, dshConfigured, opencodeConfigured }
 }
 
 function localDateKey(ms: number): string {
@@ -557,7 +871,8 @@ export function aggregateRange(
   events: UsageEvent[],
   rangeKey: RangeKey,
   visibleProviderIds: Set<string>,
-  now = new Date()
+  now = new Date(),
+  providerLabels?: Map<string, string>
 ): RangeStats {
   const todayStart = startOfLocalDay(now)
   const cutoff =
@@ -592,9 +907,9 @@ export function aggregateRange(
   }
   const provMap = new Map<string, ProvAcc>()
 
-  // Pre-seed visible providers so bound tools with 0 usage today still show neatly when selected
+  // Pre-seed visible providers so bound/installed Orca tools with 0 usage in this window still show cleanly
   for (const pid of visibleProviderIds) {
-    if (!PROVIDER_META[pid]) continue
+    if (!pid) continue
     provMap.set(pid, {
       id: pid,
       input: 0,
@@ -701,7 +1016,7 @@ export function aggregateRange(
 
   const providers: ProviderRangeSummary[] = Array.from(provMap.values())
     .map((pa) => {
-      const meta = PROVIDER_META[pa.id] || { name: pa.id, mono: pa.id.slice(0, 2).toUpperCase() }
+      const meta = resolveProviderMeta(pa.id, providerLabels)
       const pCache = pa.cacheRead + pa.cacheWrite
       const pTotal = pa.input + pCache + pa.output
       const pInAll = pa.input + pCache
@@ -732,7 +1047,7 @@ export function aggregateRange(
   const models: ModelCostRow[] = Array.from(modelMap.values())
     .sort((a, b) => b.costUsd - a.costUsd || b.totalTokens - a.totalTokens)
     .map((m) => {
-      const meta = PROVIDER_META[m.providerId] || { name: m.providerId, mono: '?' }
+      const meta = resolveProviderMeta(m.providerId, providerLabels)
       return {
         model: m.model,
         providerId: m.providerId,
