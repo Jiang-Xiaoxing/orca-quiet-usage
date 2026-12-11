@@ -224,6 +224,14 @@
     --blue-text: #346ba9;
     --blue-border: #c4d6ea;
     --dist-bg: #f4f7fb;
+    --acct-0: #2563eb;
+    --acct-1: #5b9cf6;
+    --acct-2: #93c5fd;
+    --acct-3: #6366f1;
+    --acct-4: #38bdf8;
+    --acct-low-0: #dc2626;
+    --acct-low-1: #f87171;
+    --acct-low-2: #fca5a5;
   }
   html.dark {
     --tab-text: #93bdf0;
@@ -239,6 +247,14 @@
     --blue-text: #93bdf0;
     --blue-border: #496887;
     --dist-bg: rgba(115, 153, 199, 0.09);
+    --acct-0: #3b82f6;
+    --acct-1: #60a5fa;
+    --acct-2: #93c5fd;
+    --acct-3: #818cf8;
+    --acct-4: #38bdf8;
+    --acct-low-0: #ef4444;
+    --acct-low-1: #f87171;
+    --acct-low-2: #fca5a5;
   }
 
   .hm-wrap { position: relative; }
@@ -380,14 +396,22 @@
   }
   .acct-chip {
     background: var(--dist-bg);
+    border: 1px solid transparent;
     border-radius: 7px;
-    padding: 6px 9px;
+    padding: 5px 8px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
     min-width: 0;
+    cursor: default;
+    transition: border-color 0.14s ease, background 0.14s ease, opacity 0.14s ease;
   }
+  .acct-chip.hl {
+    border-color: var(--blue-border);
+    background: var(--range-selected);
+  }
+  .acct-chip.dim { opacity: 0.45; }
   .acct-chip-left {
     display: inline-flex;
     align-items: center;
@@ -513,30 +537,63 @@
   }
 
   .seg-wrap { position: relative; }
-  .seg-bars {
-    display: grid;
-    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
-    gap: 6px;
+  .merged-bar {
+    height: 14px;
+    width: 100%;
+    border-radius: 999px;
+    border: 1px solid var(--orca-border, #dde4ec);
+    background: repeating-linear-gradient(45deg, var(--used-stripe) 0 1.3px, var(--used-base) 1.3px 7px);
+    overflow: hidden;
+    display: flex;
   }
-  .seg-bars .q-bar { cursor: default; }
-  .seg-bars .q-bar[data-seg-tip]:hover {
-    outline: 1.5px solid var(--blue-text);
-    outline-offset: 1px;
+  .merged-piece {
+    height: 100%;
+    min-width: 3px;
+    cursor: default;
+    transition: width 0.25s ease, opacity 0.14s ease, filter 0.14s ease;
   }
+  .merged-piece + .merged-piece {
+    box-shadow: inset 1.5px 0 0 var(--orca-card, #ffffff);
+  }
+  .merged-piece.dim { opacity: 0.28; }
+  .merged-piece.hl { filter: brightness(1.08); }
   .seg-subs {
     display: grid;
     grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
-    gap: 6px;
+    gap: 4px;
     font-size: 10.5px;
     color: var(--orca-muted-foreground, #71717a);
     font-variant-numeric: tabular-nums;
   }
   .seg-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 1px 3px;
+    border-radius: 4px;
+    cursor: default;
+    transition: background 0.14s ease, opacity 0.14s ease, color 0.14s ease;
+  }
+  .seg-sub-txt {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .seg-sub.low { color: var(--orca-destructive, #dc2626); }
+  .seg-sub.hl {
+    background: var(--range-selected);
+    color: var(--orca-foreground, #141414);
+    font-weight: 600;
+  }
+  .seg-sub.low.hl { color: var(--orca-destructive, #dc2626); }
+  .seg-sub.dim { opacity: 0.38; }
+  .mini-swatch {
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
   .seg-tip {
     position: absolute;
     z-index: 20;
@@ -1076,39 +1133,52 @@
     }));
   }
 
+  function acctColorVar(idx, low = false) {
+    if (low) return `var(--acct-low-${idx % 3})`;
+    return `var(--acct-${idx % 5})`;
+  }
+
   function renderSegmentedRow(row, accounts) {
     const valid = row.items.filter(Boolean);
+    const totalCount = Math.max(1, accounts.length);
     const avgRem = valid.length > 0
       ? Math.round(valid.reduce((sum, b) => sum + b.remainingPercent, 0) / valid.length)
       : 0;
     const allLow = valid.length > 0 && valid.every((b) => b.remainingPercent <= 15);
     const colsStyle = `--cols:${accounts.length}`;
 
-    const barsHtml = row.items.map((b, idx) => {
+    const piecesHtml = row.items.map((b, idx) => {
+      if (!b || b.remainingPercent <= 0) return '';
       const acc = accounts[idx];
       const fullLabel = acc.label || acc.shortLabel || (t('账号 ', 'Account ') + (idx + 1));
-      if (!b) {
-        return `<div class="q-bar" data-seg-tip="${esc(fullLabel + ' · —')}"></div>`;
-      }
-      const lowCls = b.remainingPercent <= 15 ? 'low' : '';
-      const sepCls = b.usedPercent > 0 && b.remainingPercent > 0 ? 'sep' : '';
+      const isLow = b.remainingPercent <= 15;
       const clock = fmtShortClock(b.resetsAt);
       const resetNote = clock
         ? (zh ? `${clock} 重置` : `Resets ${clock}`)
         : fmtCompactCountdown(b);
-      const tipText = `${fullLabel} · ${resetNote}`;
-      return `
-        <div class="q-bar" data-seg-tip="${esc(tipText)}">
-          <div class="q-rem ${lowCls}" style="width:${b.remainingPercent}%"></div>
-          <div class="q-used ${sepCls}" style="width:${b.usedPercent}%"></div>
-        </div>
-      `;
+      const tipText = `${fullLabel} · ${zh ? '剩 ' : ''}${b.remainingPercent}%${zh ? '' : ' left'} · ${resetNote}`;
+      const widthPct = +(b.remainingPercent / totalCount).toFixed(2);
+      return `<div class="merged-piece" data-acct-idx="${idx}" data-seg-tip="${esc(tipText)}" style="width:${widthPct}%;background:${acctColorVar(idx, isLow)}"></div>`;
     }).join('');
 
-    const subsHtml = row.items.map((b) => {
-      if (!b) return `<div class="seg-sub">—</div>`;
-      const lowCls = b.remainingPercent <= 15 ? 'low' : '';
-      return `<div class="seg-sub ${lowCls}">${b.remainingPercent}% · ${esc(fmtCompactCountdown(b))}</div>`;
+    const subsHtml = row.items.map((b, idx) => {
+      const acc = accounts[idx];
+      const fullLabel = acc.label || acc.shortLabel || (t('账号 ', 'Account ') + (idx + 1));
+      if (!b) {
+        return `<div class="seg-sub" data-acct-idx="${idx}"><span class="mini-swatch" style="background:${acctColorVar(idx, false)}"></span><span class="seg-sub-txt">—</span></div>`;
+      }
+      const isLow = b.remainingPercent <= 15;
+      const clock = fmtShortClock(b.resetsAt);
+      const resetNote = clock
+        ? (zh ? `${clock} 重置` : `Resets ${clock}`)
+        : fmtCompactCountdown(b);
+      const tipText = `${fullLabel} · ${zh ? '剩 ' : ''}${b.remainingPercent}%${zh ? '' : ' left'} · ${resetNote}`;
+      return `
+        <div class="seg-sub ${isLow ? 'low' : ''}" data-acct-idx="${idx}" data-seg-tip="${esc(tipText)}">
+          <span class="mini-swatch" style="background:${acctColorVar(idx, isLow)}"></span>
+          <span class="seg-sub-txt">${b.remainingPercent}% · ${esc(fmtCompactCountdown(b))}</span>
+        </div>
+      `;
     }).join('');
 
     return `
@@ -1117,7 +1187,7 @@
           <span class="q-label">${esc(bucketLabel(row.rep))}</span>
           <span class="q-pct ${allLow ? 'low' : ''}">${zh ? `总剩 ${avgRem}%` : `${avgRem}% total`}</span>
         </div>
-        <div class="seg-bars" style="${colsStyle}">${barsHtml}</div>
+        <div class="merged-bar">${piecesHtml}</div>
         <div class="seg-subs" style="${colsStyle}">${subsHtml}</div>
       </div>
     `;
@@ -1187,10 +1257,11 @@
         const tagHtml = showChipTag
           ? `<span class="acct-chip-tag">${acc.active ? t('当前', 'Active') : t('备用', 'Backup')}</span>`
           : '';
+        const isLow = acc.primaryRemainingPct !== null && acc.primaryRemainingPct <= 15;
         return `
-          <div class="acct-chip ${acc.active ? '' : 'standby'}" title="${esc(chipTitle)}">
+          <div class="acct-chip ${acc.active ? '' : 'standby'}" data-acct-idx="${idx}" title="${esc(chipTitle)}">
             <span class="acct-chip-left">
-              <span class="dot ${acc.active ? 'on' : 'off'}" aria-hidden="true"></span>
+              <span class="dot" style="background:${acctColorVar(idx, isLow)}" aria-hidden="true"></span>
               <span class="acct-chip-name">${esc(shortName)}</span>
             </span>
             ${tagHtml}
@@ -1240,23 +1311,43 @@
 
     el.querySelectorAll('.seg-wrap').forEach((card) => {
       const tip = card.querySelector('.seg-tip');
-      if (!tip) return;
+      const linked = card.querySelectorAll('[data-acct-idx]');
+
+      function setHighlight(idx) {
+        linked.forEach((node) => {
+          const match = idx !== null && node.dataset.acctIdx === idx;
+          node.classList.toggle('hl', match);
+          node.classList.toggle('dim', idx !== null && !match);
+        });
+      }
+
       card.addEventListener('mouseover', (event) => {
-        const bar = event.target.closest('[data-seg-tip]');
-        if (!bar || !card.contains(bar)) {
-          tip.hidden = true;
+        const target = event.target.closest('[data-acct-idx]');
+        if (!target || !card.contains(target)) {
+          setHighlight(null);
+          if (tip) tip.hidden = true;
           return;
         }
-        tip.textContent = bar.dataset.segTip;
+        setHighlight(target.dataset.acctIdx);
+
+        const tipTarget = event.target.closest('[data-seg-tip]');
+        if (!tip || !tipTarget || !card.contains(tipTarget)) {
+          if (tip) tip.hidden = true;
+          return;
+        }
+        tip.textContent = tipTarget.dataset.segTip;
         tip.hidden = false;
         const cardRect = card.getBoundingClientRect();
-        const barRect = bar.getBoundingClientRect();
-        const center = (barRect.left - cardRect.left) + barRect.width / 2;
+        const anchorRect = tipTarget.getBoundingClientRect();
+        const center = (anchorRect.left - cardRect.left) + anchorRect.width / 2;
         const left = Math.max(8, Math.min(center - tip.offsetWidth / 2, card.clientWidth - tip.offsetWidth - 8));
         tip.style.left = left + 'px';
-        tip.style.top = (barRect.top - cardRect.top) + 'px';
+        tip.style.top = (anchorRect.top - cardRect.top) + 'px';
       });
-      card.addEventListener('mouseleave', () => { tip.hidden = true; });
+      card.addEventListener('mouseleave', () => {
+        setHighlight(null);
+        if (tip) tip.hidden = true;
+      });
     });
   }
 
